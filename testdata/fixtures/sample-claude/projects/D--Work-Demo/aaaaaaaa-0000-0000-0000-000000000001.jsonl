@@ -1,0 +1,4 @@
+{"timestamp":"2026-08-11T11:23:01Z","cwd":"D:/Work/Demo"}
+{"type":"custom-title","customTitle":"OLD_NAME","sessionId":"aaaaaaaa-0000-0000-0000-000000000001"}
+{"type":"custom-title","customTitle":"NEW_NAME","sessionId":"aaaaaaaa-0000-0000-0000-000000000001"}
+{"timestamp":"2026-08-11T11:24:00Z","type":"assistant","requestId":"req-fixture-1","message":{"id":"msg-fixture-1","model":"claude-sonnet-4-5","usage":{"input_tokens":300,"output_tokens":50,"cache_read_input_tokens":100}}}

@@ -2,6 +2,32 @@
 
 格式遵循 [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)，版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
+## [Unreleased]
+
+## [2.0.0] - 2026-11-30
+
+### Changed（变更）
+
+- 运行载体切换为单文件可执行程序 `asq.exe`，不再依赖 PowerShell 7 与外部 Python；从 v1.x 升级时请将 `asq.exe` 放入 `PATH`，并从 PowerShell `$PROFILE` 移除对旧脚本 `session-profile-aliases.ps1` 的点加载行，避免旧函数遮蔽新版命令。
+- 列表读取改为按文件指纹增量解析机制，日常查询仅重新解析有变动的会话文件，源文件目录保持严格只读。
+- `asq claude` 与 `asq codex` 扩展为同时纳入对应 T3 Code 会话并在首列自动以 `Source` 区分 `claude` / `t3-claude`、`codex` / `t3-codex`，优先同步显示 T3 Code 界面标题。
+
+### Removed（移除）
+
+- PowerShell 脚本引擎 `asq.ps1` 与 Profile 包装脚本 `session-profile-aliases.ps1`，仍需旧脚本版请检出 `v1.7.5` 标签，新版本统一改用 `asq.exe`。
+
+### Added（新增）
+
+- 支持查询 Antigravity、T3 Code 与 Gemini CLI 的本机历史会话，覆盖全部常见命令入口：
+  - `asq antigravity` 仅查询原生独立 Antigravity CLI 会话；
+  - `asq agy` 合并查询原生 `antigravity` 与 T3 Code 下的 `t3-agy` 会话；
+  - `asq t3` 汇总 T3 Code 下的全部会话，`asq t3-agy`、`asq t3-claude`、`asq t3-codex` 按智能体单独筛选；
+  - `asq gemini` 查询 Google Gemini CLI 会话；
+  - `asq all` 联合查询本机全部已安装客户端会话，首列自动显示 `Source` 区分来源。
+- 支持按消耗排序与主会话筛选：`-o Tokens`、`-o Credits` 按用量降序排列，`-MainOnly`（或 `--main-only`）隐藏子智能体。
+- `asq codex` 补齐 `-s` 单条会话详情查询，支持按完整编号、子串或列表缩略号反查。
+- 本地派生增量缓存 `~/.asq/cache.db` 及维护命令：`asq cache status` 查看缓存状态、`asq cache rebuild` 清空重建、`--no-cache` 绕过缓存直扫源文件。
+
 ## [1.7.5] - 2026-11-24
 
 ### Added（新增）

@@ -1,0 +1,2 @@
+{"timestamp":"2026-04-13T09:30:00Z","type":"session_meta","payload":{"id":"55555555-5555-5555-5555-555555555555","timestamp":"2026-04-13T09:30:00Z","base_instructions":{"text":"plain codex session without cwd field"}}}
+{"timestamp":"2026-04-13T09:32:00Z","type":"turn_context","payload":{"turn_id":"turn-n1","model":"gpt-5.4-codex-max"}}

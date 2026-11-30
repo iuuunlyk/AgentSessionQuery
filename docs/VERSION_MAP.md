@@ -1,0 +1,19 @@
+# 版本登记表（VERSION_MAP）
+
+记录本仓库对外公开产物中所有携带版本号的落位点；定版前逐项同步当前值并执行查漏命令，确认无旧版本号与 `+dev` 残留后再打 tag。
+
+| 文件路径 | 位置说明 | 当前值 |
+| --- | --- | --- |
+| `internal/cli/args.go` | `const AppVersion`（`-v` / `-h` 版本真源） | `v2.0.0` |
+| `README.md` | 顶部当前版本说明及升级验证输出示例 | `v2.0.0` |
+| `CHANGELOG.md` | 最新正式版本节标题 | `2.0.0` |
+
+## 定版前查漏命令（仓库根目录执行）
+
+```powershell
+# 将 1\.7\.5 替换为上一发布版本号（点号转义）
+git grep -nE '1\.7\.5|\+dev|-dev' -- ':!CHANGELOG.md' ':!docs/v*-release-notes.md' ':!docs/VERSION_MAP.md' ':!README.md'
+git grep -nE '\+dev|-dev' -- 'README.md'
+```
+
+判据：表内所有落位点已替换为新版本号，且公开源码与 `README.md` 中 `+dev` / `-dev` 残留归零（`README.md` 中指引历史回退 `v1.7.5` 标签的说明属白名单）。

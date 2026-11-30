@@ -1,0 +1,2 @@
+{"timestamp": 1786000000000, "type": "message", "role": "user", "content": [{"type": "input_text", "text": "Zeta 的首条用户消息"}], "sessionId": "88888888-8888-8888-8888-888888888888", "cwd": "C:\\Work\\Zeta"}
+{"timestamp": 1786000005000, "type": "function_call", "name": "Agent", "id": "call-agent-003", "callId": "call-agent-003", "status": "completed", "arguments": "{\"description\": \"fixture subagent dispatch\", \"prompt\": \"do work\", \"subagent_type\": \"general\"}", "sessionId": "88888888-8888-8888-8888-888888888888", "cwd": "C:\\Work\\Zeta"}

@@ -1,0 +1,1 @@
+{"timestamp": 1786100000000, "type": "message", "role": "assistant", "status": "completed", "message": {"usage": {"input_tokens": 200, "output_tokens": 40}}, "sessionId": "99999999-9999-9999-9999-999999999999", "cwd": "C:\\Work\\Eta"}

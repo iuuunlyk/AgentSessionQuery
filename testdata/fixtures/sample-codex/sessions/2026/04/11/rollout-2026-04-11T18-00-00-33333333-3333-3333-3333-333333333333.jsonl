@@ -1,0 +1,2 @@
+{"timestamp":"2026-04-11T18:00:00Z","type":"session_meta","payload":{"id":"33333333-3333-3333-3333-333333333333","timestamp":"2026-04-11T18:00:00Z","cwd":"C:\\Work\\Gamma"}}
+{"timestamp":"2026-04-11T18:10:00Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"turn-c1","last_agent_message":"Completed older work outside the target date."}}

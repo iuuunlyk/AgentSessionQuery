@@ -1,0 +1,2 @@
+{"timestamp":"2026-04-12T20:00:00Z","type":"session_meta","payload":{"id":"22222222-2222-2222-2222-222222222222","timestamp":"2026-04-12T20:00:00Z","cwd":"D:\\Demo\\椤圭洰鍗忎綔\\鍘嗗彶绾跨▼\\杈冮暱鐨勫伐浣滃尯璺緞\\鐢ㄤ簬楠岃瘉杈撳嚭鎴柇"}}
+{"timestamp":"2026-04-13T10:30:00Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"turn-b1","last_agent_message":"Resumed the older thread and captured today's notes."}}
