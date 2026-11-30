@@ -1,6 +1,6 @@
 # AgentsSessionQuery（asq）
 
-一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.0.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
+一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.0.1`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
 支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**Antigravity**（独立 CLI 与 T3 Code 运行态）、**T3 Code** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
@@ -126,8 +126,8 @@ if ($userPath -notlike "*$binDir*") {
 4. **重开终端验证生效**：
 
 ```powershell
-Get-Command asq        # CommandType 应为 Application，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.0.0
+Get-Command asq        # CommandType 应为 Application，Version 为 2.0.1.0，Source 指向 asq.exe
+asq -v                 # 应输出 asq v2.0.1
 ```
 
 ---
@@ -208,6 +208,8 @@ asq all -g -AsJson                             # 导出全部会话 JSON 合约
 
 ```text
 AgentSessionQuery/
+├── .github/
+│   └── workflows/            # GitHub Actions CI（单测与构建）与 tag 自动发版流水线
 ├── cmd/
 │   └── asq/                  # CLI 入口（main.go，直接调用 internal/cli.Run）
 ├── configs/
@@ -231,7 +233,9 @@ AgentSessionQuery/
 ├── testdata/
 │   ├── fixtures/             # 脱敏合成测试样例（Codex / Claude / WorkBuddy，零个人隐私）
 │   └── golden/               # 三源脱敏黄金 JSON 基线（使用 <TESTDATA> 占位符，任意路径可跑）
-├── build.ps1                 # Windows 一键测试与静态编译脚本（输出 asq.exe）
+├── tools/
+│   └── genversioninfo/       # 纯 Go 零依赖 Windows PE 版本资源（.syso）生成器
+├── build.ps1                 # Windows 一键测试、嵌入 PE 版本资源与静态编译脚本（输出 asq.exe）
 ├── go.mod / go.sum           # Go 模块与依赖锁定
 ├── CHANGELOG.md              # 用户视角版本变更记录
 └── README.md                 # 项目说明与使用文档
@@ -240,7 +244,7 @@ AgentSessionQuery/
 ### 构建、测试与本地隔离调试
 
 ```powershell
-# 一键运行全部单元测试（含三源脱敏黄金基线逐字段校验）并编译 asq.exe
+# 一键运行全部单元测试（含三源脱敏黄金基线逐字段校验）、自动嵌入 Windows PE 版本资源并编译 asq.exe
 pwsh -NoProfile -File .\build.ps1 -Test
 
 # 或直接使用 Go CLI（任意克隆路径下均可直接通过测试）
@@ -248,6 +252,8 @@ $env:CGO_ENABLED = '0'
 go test -v ./...
 go build -trimpath -ldflags '-s -w' -o asq.exe ./cmd/asq
 ```
+
+> 说明：`build.ps1` 会在编译前调用零外部依赖的纯 Go 工具 `tools/genversioninfo`，自动按 `internal/cli/args.go` 的 `AppVersion` 生成临时 `.syso` 并写入 Windows PE 版本元数据（使 `Get-Command asq` 与文件属性正确显示版本号），编译结束后自动清理临时 `.syso` 文件。
 
 本地调试时，建议通过 `-RootPath`、`-DbPath`、`-CachePath` 或 `-NoCache` 将调试指向临时目录与独立缓存库，避免污染本机真实的 `~/.asq/cache.db`：
 

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const AppVersion = "v2.0.0"
+const AppVersion = "v2.0.1"
 
 type Options struct {
 	Subcommand string // "" | "cache"

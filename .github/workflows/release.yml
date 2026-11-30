@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[1-9]*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Windows Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify tag matches AppVersion
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $argsText = Get-Content -LiteralPath .\internal\cli\args.go -Raw
+          if ($argsText -notmatch 'const\s+AppVersion\s*=\s*"([^"]+)"') {
+            throw 'const AppVersion not found in internal/cli/args.go'
+          }
+          $appVer = $Matches[1]
+          Write-Host "Tag: $tag | AppVersion: $appVer"
+          if ($appVer -ne $tag) {
+            throw "Tag ($tag) does not match internal/cli/args.go AppVersion ($appVer)"
+          }
+
+      - name: Run tests and build asq.exe
+        shell: pwsh
+        run: pwsh -NoProfile -File ./build.ps1 -Test
+
+      - name: Verify release binary and compute SHA256
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $cliVer = (& .\asq.exe -v | Out-String).Trim()
+          if ($cliVer -ne "asq $tag") {
+            throw "Binary version mismatch: expected 'asq $tag', got '$cliVer'"
+          }
+
+          $cmdVer = (Get-Command .\asq.exe).Version.ToString()
+          $vi = (Get-Item .\asq.exe).VersionInfo
+          Write-Host "PE Version: $cmdVer | FileVersion: $($vi.FileVersion) | ProductVersion: $($vi.ProductVersion)"
+          if ($cmdVer -eq '0.0.0.0') {
+            throw 'PE FileVersion is 0.0.0.0; .syso resource was not embedded'
+          }
+
+          $hash = (Get-FileHash -LiteralPath .\asq.exe -Algorithm SHA256).Hash
+          "$hash  asq.exe" | Set-Content -LiteralPath .\asq.exe.sha256 -Encoding ascii
+          Write-Host "SHA256: $hash"
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $notesFile = "docs/$tag-release-notes.md"
+          if (Test-Path -LiteralPath $notesFile) {
+            gh release create $tag .\asq.exe .\asq.exe.sha256 --title "AgentsSessionQuery $tag" --notes-file $notesFile
+          } else {
+            gh release create $tag .\asq.exe .\asq.exe.sha256 --title "AgentsSessionQuery $tag" --generate-notes
+          }

@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    name: Test & Build (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run unit tests and build asq.exe
+        shell: pwsh
+        run: pwsh -NoProfile -File ./build.ps1 -Test
+
+      - name: Verify CLI version and Windows PE version metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cliVer = (& .\asq.exe -v | Out-String).Trim()
+          Write-Host "CLI -v: $cliVer"
+          if (-not $cliVer.StartsWith('asq v')) {
+            throw "Unexpected asq -v output: $cliVer"
+          }
+
+          $cmd = Get-Command .\asq.exe
+          $vi = (Get-Item .\asq.exe).VersionInfo
+          Write-Host "Get-Command Version: $($cmd.Version)"
+          Write-Host "FileVersion: $($vi.FileVersion)"
+          Write-Host "ProductVersion: $($vi.ProductVersion)"
+
+          if ($cmd.Version.ToString() -eq '0.0.0.0') {
+            throw 'PE FileVersion is 0.0.0.0; .syso resource was not embedded'
+          }
+          if ([string]::IsNullOrWhiteSpace($vi.ProductVersion)) {
+            throw 'PE ProductVersion is empty'
+          }
+          if (Test-Path .\cmd\asq\rsrc_windows_amd64.syso) {
+            throw 'Temporary .syso file was not cleaned up by build.ps1'
+          }
+
+          & .\asq.exe -h | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "asq.exe -h exited with code $LASTEXITCODE"
+          }

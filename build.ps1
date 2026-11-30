@@ -1,7 +1,9 @@
 ﻿param(
     [switch]$Test,
     [string]$GoExe,
-    [string]$Output = 'asq.exe'
+    [string]$Output = 'asq.exe',
+    [string]$Version = '',
+    [string]$Arch = 'amd64'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,6 +23,10 @@ if (-not $GoExe -or -not (Test-Path -LiteralPath $GoExe)) {
 }
 
 $env:CGO_ENABLED = '0'
+$env:GOOS = 'windows'
+$env:GOARCH = $Arch
+
+$sysoPath = Join-Path $repoDir ("cmd\asq\rsrc_windows_{0}.syso" -f $Arch)
 
 Push-Location $repoDir
 try {
@@ -28,11 +34,22 @@ try {
         & $GoExe test -v ./...
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
+
+    $genArgs = @('run', './tools/genversioninfo', '-arch', $Arch, '-out', $sysoPath)
+    if ($Version) {
+        $genArgs += @('-version', $Version)
+    }
+    & $GoExe @genArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
     $outExe = if ([System.IO.Path]::IsPathRooted($Output)) { $Output } else { Join-Path $repoDir $Output }
     & $GoExe build -trimpath -ldflags '-s -w' -o $outExe ./cmd/asq
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $fi = Get-Item -LiteralPath $outExe
-    Write-Output ("BUILD OK: {0} ({1:N2} MB)" -f $fi.FullName, ($fi.Length / 1MB))
+    Write-Output ("BUILD OK: {0} ({1:N2} MB, FileVersion={2}, ProductVersion={3})" -f $fi.FullName, ($fi.Length / 1MB), $fi.VersionInfo.FileVersion, $fi.VersionInfo.ProductVersion)
 } finally {
+    if (Test-Path -LiteralPath $sysoPath) {
+        Remove-Item -LiteralPath $sysoPath -Force -ErrorAction SilentlyContinue
+    }
     Pop-Location
 }

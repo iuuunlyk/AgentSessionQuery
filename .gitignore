@@ -15,6 +15,7 @@ $RECYCLE.BIN/
 # ===== 构建产物 =====
 asq.exe
 *.exe
+*.syso
 
 # ===== 日志与临时产物 =====
 *.log
@@ -38,5 +39,7 @@ README-private.md
 CHANGELOG.private.md
 AGENTS.md
 CLAUDE.md
+DOCUMENT_MAP.md
+governance/
 handoff/
 docs/v0.*-release-notes.md
