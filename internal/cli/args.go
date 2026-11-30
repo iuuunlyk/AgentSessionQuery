@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const AppVersion = "v2.0.1"
+const AppVersion = "v2.1.0"
 
 type Options struct {
 	Subcommand string // "" | "cache"
@@ -65,7 +65,7 @@ type paramSpec struct {
 }
 
 var paramTable = []paramSpec{
-	{name: "Source", position: 0, validValues: []string{"codex", "claude", "workbuddy", "agy", "antigravity", "t3", "t3-agy", "t3-claude", "t3-codex", "gemini", "all"}},
+	{name: "Source", position: 0, validValues: []string{"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "t3", "t3-agy", "t3-claude", "t3-codex", "t3-cb", "gemini", "all"}},
 	{name: "Limit", aliases: []string{"n"}, position: 1, example: "例如 -n 20"},
 	{name: "RootPath", position: -1, example: `例如 -RootPath D:\sessions`},
 	{name: "DbPath", position: -1, example: `例如 -DbPath C:\Users\me\.workbuddy\workbuddy.db`},
@@ -477,7 +477,7 @@ func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 	opts.AsJson = named["AsJson"] == "true"
 
 	if opts.Source == "" {
-		return nil, argErr("请指定查询来源：codex / claude / workbuddy / agy / antigravity / t3 / t3-agy / t3-claude / t3-codex / gemini / all（例如 asq t3 -g 或 asq agy -g）")
+		return nil, argErr("请指定查询来源：codex / claude / workbuddy / codebuddy / agy / antigravity / t3 / t3-agy / t3-claude / t3-codex / t3-cb / gemini / all（例如 asq t3 -g 或 asq codebuddy -g）")
 	}
 
 	// Validate Limit (match v1.7.5 friendly error when a stray word lands in Limit slot)
@@ -549,22 +549,24 @@ func parseWithinDays(raw string, now time.Time) (*time.Time, *time.Time, error) 
 }
 
 func HelpText() string {
-	return fmt.Sprintf(`asq (%s) - 本机 Codex / Claude / WorkBuddy / Antigravity / T3 Code / Gemini 历史会话统一查询命令
+	return fmt.Sprintf(`asq (%s) - 本机 Codex / Claude / WorkBuddy / CodeBuddy / Antigravity / T3 Code / Gemini 历史会话统一查询命令
 
 用法:
-  asq <codex|claude|workbuddy|agy|antigravity|t3|t3-agy|t3-claude|t3-codex|gemini|all> [条数] [选项]
+  asq <codex|claude|workbuddy|codebuddy|agy|antigravity|t3|t3-agy|t3-claude|t3-codex|t3-cb|gemini|all> [条数] [选项]
   asq cache <status|rebuild>
 
 来源:
   codex        查询本机 Codex 会话（含原生 codex 与 T3 下的 t3-codex）
   claude       查询本机 Claude Code 会话（含原生 claude 与 T3 下的 t3-claude）
   workbuddy    查询本机 WorkBuddy 会话（~/.workbuddy/workbuddy.db，只读）
+  codebuddy    查询本机 CodeBuddy 会话（含原生 codebuddy 与 T3 下的 t3-cb）
   agy          查询本机全部 Antigravity 会话（原生 antigravity + T3 下的 t3-agy）
   antigravity  仅查询原生独立 Antigravity CLI 会话（~/.gemini/antigravity-cli）
-  t3           查询 T3 Code 下全部会话（t3-agy + t3-claude + t3-codex）
+  t3           查询 T3 Code 下全部会话（t3-agy + t3-claude + t3-codex + t3-cb）
   t3-agy       仅查询 T3 Code 下的 Antigravity 会话
   t3-claude    仅查询 T3 Code 下的 Claude Code 会话
   t3-codex     仅查询 T3 Code 下的 Codex 会话
+  t3-cb        仅查询 T3 Code 下的 CodeBuddy 会话
   gemini       查询本机 Google Gemini CLI 会话（~/.gemini/tmp）
   all          跨客户端联合查询全部已安装数据源
 
@@ -597,16 +599,18 @@ WorkBuddy 专属选项:
   -Requests                  列表显示请求数列（默认隐藏）
 
 数据源路径覆盖:
-  -RootPath <路径>           指定 Codex / Claude 数据根目录
+  -RootPath <路径>           指定 Codex / Claude / CodeBuddy 数据根目录
 
 示例:
   asq codex -g                       全局最近 20 条 Codex 会话（含 t3-codex）
   asq claude -g -d today             今日活动的 Claude 会话（含 t3-claude）
+  asq codebuddy -g                   全部 CodeBuddy 会话（codebuddy + t3-cb）
   asq agy -g                         全部 Antigravity 会话（antigravity + t3-agy）
   asq antigravity -g                 仅原生独立 CLI 的 Antigravity 会话
-  asq t3 -g                          T3 Code 下全部会话（t3-agy + t3-claude + t3-codex）
+  asq t3 -g                          T3 Code 下全部会话（t3-agy + t3-claude + t3-codex + t3-cb）
   asq t3-agy -g                      仅 T3 Code 下的 Antigravity 会话
   asq t3-claude -g                   仅 T3 Code 下的 Claude Code 会话
+  asq t3-cb -g                       仅 T3 Code 下的 CodeBuddy 会话
   asq workbuddy -g -Tokens -Credits  WorkBuddy 列表同时展示 Token 与显示积分
   asq workbuddy -s ag-2046da         用列表缩略号直接查看子智能体详情
   asq all -g -d week -o Tokens       本周全客户端按 Token 降序排行

@@ -15,6 +15,8 @@ const (
 	SourceT3Agy       = "t3-agy"      // T3 Code -> Antigravity
 	SourceT3Claude    = "t3-claude"   // T3 Code -> Claude Code
 	SourceT3Codex     = "t3-codex"    // T3 Code -> Codex
+	SourceCodeBuddy   = "codebuddy"   // native CodeBuddy CLI (and family query selector)
+	SourceT3CB        = "t3-cb"       // T3 Code -> CodeBuddy
 	SourceGemini      = "gemini"
 	SourceAll         = "all"
 )
@@ -29,6 +31,10 @@ func IsClaudeFamily(src string) bool {
 
 func IsCodexFamily(src string) bool {
 	return src == SourceCodex || src == SourceT3Codex
+}
+
+func IsCodeBuddyFamily(src string) bool {
+	return src == SourceCodeBuddy || src == SourceT3CB
 }
 
 func IsT3Source(src string) bool {

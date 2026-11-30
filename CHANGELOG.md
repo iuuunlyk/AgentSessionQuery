@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-30
+
+### Added（新增）
+
+- 支持查询本机 CodeBuddy CLI 与 T3 Code 下的 CodeBuddy 历史会话，自动区分原生 `codebuddy` 与 T3 来源 `t3-cb`：
+  - `asq codebuddy` 合并查询原生 `codebuddy` 与 `t3-cb` 会话，命中 T3 时首列自动以 `Source` 区分来源并优先显示 T3 界面标题；
+  - `asq t3-cb` 单独筛选 T3 Code 下的 CodeBuddy 会话，`asq t3` 与 `asq all` 同步自动纳入；
+  - 自动过滤无消息的空会话，支持 6 桶 Token、积分统计、`-s` / `-c` 详情、`-AsJson` 导出与 `codebuddy --resume` 恢复命令。
+
 ## [2.0.1] - 2026-11-30
 
 ### Fixed（修复）

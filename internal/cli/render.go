@@ -265,6 +265,29 @@ type agyJSONRow struct {
 	TranscriptPath   string  `json:"TranscriptPath"`
 }
 
+type codebuddyJSONRow struct {
+	Source           string   `json:"Source"`
+	SessionId        string   `json:"SessionId"`
+	Title            string   `json:"Title"`
+	WorkspacePath    string   `json:"WorkspacePath"`
+	Model            *string  `json:"Model"`
+	Status           string   `json:"Status"`
+	LastActivity     string   `json:"LastActivity"`
+	Tokens           int64    `json:"Tokens"`
+	InputTokens      int64    `json:"InputTokens"`
+	OutputTokens     int64    `json:"OutputTokens"`
+	CacheReadTokens  int64    `json:"CacheReadTokens"`
+	CacheWriteTokens int64    `json:"CacheWriteTokens"`
+	ReasoningTokens  int64    `json:"ReasoningTokens"`
+	Credits          *float64 `json:"Credits"`
+	Requests         int64    `json:"Requests"`
+	Turns            int64    `json:"Turns"`
+	IsSubagent       bool     `json:"IsSubagent"`
+	ParentSessionId  string   `json:"ParentSessionId,omitempty"`
+	TranscriptPath   string   `json:"TranscriptPath"`
+	ResumeCommand    *string  `json:"ResumeCommand"`
+}
+
 type geminiJSONRow struct {
 	SessionId        string  `json:"SessionId"`
 	Title            string  `json:"Title"`
@@ -411,6 +434,33 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 			})
 		}
 		payload = rows
+	case model.SourceCodeBuddy, model.SourceT3CB:
+		rows := make([]codebuddyJSONRow, 0, len(sessions))
+		for _, s := range sessions {
+			rows = append(rows, codebuddyJSONRow{
+				Source:           s.Source,
+				SessionId:        s.SessionID,
+				Title:            s.Title,
+				WorkspacePath:    s.WorkspacePath,
+				Model:            strPtrIf(s.HasModel, s.Model),
+				Status:           s.Status,
+				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
+				Tokens:           s.Tokens.Total,
+				InputTokens:      s.Tokens.Input,
+				OutputTokens:     s.Tokens.Output,
+				CacheReadTokens:  s.Tokens.CacheRead,
+				CacheWriteTokens: s.Tokens.CacheWrite,
+				ReasoningTokens:  s.Tokens.Reasoning,
+				Credits:          s.Credits,
+				Requests:         s.Requests,
+				Turns:            s.Turns,
+				IsSubagent:       s.IsSubagent,
+				ParentSessionId:  s.ParentSessionID,
+				TranscriptPath:   s.TranscriptPath,
+				ResumeCommand:    strPtrIf(s.ResumeCommand != "", s.ResumeCommand),
+			})
+		}
+		payload = rows
 	case model.SourceGemini:
 		rows := make([]geminiJSONRow, 0, len(sessions))
 		for _, s := range sessions {
@@ -516,6 +566,28 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 			fmt.Fprintf(w, "%-17s %s\n", "ParentSessionId:", s.ParentSessionID)
 		}
 		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
+	case model.IsCodeBuddyFamily(s.Source):
+		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
+		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
+		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
+		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
+		if strings.TrimSpace(s.Status) != "" {
+			fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
+		}
+		writeTokenTree(w, s.Tokens)
+		if s.Credits != nil {
+			fmt.Fprintf(w, "%-22s %15s\n", "Credits:", FormatCreditsDisplay(s, false))
+		}
+		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
+		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
+		if s.ParentSessionID != "" {
+			fmt.Fprintf(w, "%-17s %s\n", "ParentSessionId:", s.ParentSessionID)
+		}
+		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
+		if s.ResumeCommand != "" {
+			fmt.Fprintf(w, "%-17s %s\n", "ResumeCommand:", s.ResumeCommand)
+		}
 	case s.Source == model.SourceGemini:
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
 		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
@@ -723,6 +795,44 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			tokensCol,
 			wsCol,
 		}
+	case model.SourceCodeBuddy, model.SourceT3CB:
+		var cols []columnDef
+		if opts.Source == model.SourceT3CB || hasAnyT3Session(sessions) {
+			cols = append(cols, sourceCol)
+		}
+		cols = append(cols,
+			sidCol,
+			timeFullCol,
+			titleCol,
+			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
+			tokensCol,
+		)
+		if opts.Credits {
+			cols = append(cols, columnDef{
+				header:     "Credits",
+				alignRight: true,
+				mode:       "end",
+				valueFn:    func(s model.Session) string { return FormatCreditsDisplay(s, false) },
+			})
+		}
+		if opts.Turns {
+			cols = append(cols, columnDef{
+				header:     "Turns",
+				alignRight: true,
+				mode:       "end",
+				valueFn:    func(s model.Session) string { return FormatIntComma(s.Turns) },
+			})
+		}
+		if opts.Requests {
+			cols = append(cols, columnDef{
+				header:     "Requests",
+				alignRight: true,
+				mode:       "end",
+				valueFn:    func(s model.Session) string { return FormatIntComma(s.Requests) },
+			})
+		}
+		cols = append(cols, wsCol)
+		return cols
 	case model.SourceGemini:
 		return []columnDef{
 			sidCol,
@@ -747,7 +857,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 				alignRight: true,
 				mode:       "end",
 				valueFn: func(s model.Session) string {
-					if s.Source != model.SourceWorkBuddy {
+					if s.Source != model.SourceWorkBuddy && !model.IsCodeBuddyFamily(s.Source) {
 						return "-"
 					}
 					return FormatCreditsDisplay(s, false)
@@ -760,7 +870,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 				alignRight: true,
 				mode:       "end",
 				valueFn: func(s model.Session) string {
-					if s.Source != model.SourceWorkBuddy {
+					if s.Source != model.SourceWorkBuddy && !model.IsCodeBuddyFamily(s.Source) {
 						return "-"
 					}
 					return FormatCreditsDisplay(s, true)

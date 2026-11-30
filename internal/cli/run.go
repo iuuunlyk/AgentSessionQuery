@@ -11,6 +11,7 @@ import (
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/agy"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/claude"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/codebuddy"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/codex"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/gemini"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/workbuddy"
@@ -70,6 +71,8 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		targetAdapters = []adapter.Adapter{claude.New()}
 	case model.SourceWorkBuddy:
 		targetAdapters = []adapter.Adapter{workbuddy.New()}
+	case model.SourceCodeBuddy:
+		targetAdapters = []adapter.Adapter{codebuddy.New()}
 	case model.SourceAgy:
 		targetAdapters = []adapter.Adapter{agy.New()}
 	case model.SourceAntigravity:
@@ -88,14 +91,18 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		targetAdapters = []adapter.Adapter{codex.New()}
 		sourceFilter = func(s string) bool { return s == model.SourceT3Codex }
 		emptyTargetLabel = "T3 Code (Codex)"
+	case model.SourceT3CB:
+		targetAdapters = []adapter.Adapter{codebuddy.New()}
+		sourceFilter = func(s string) bool { return s == model.SourceT3CB }
+		emptyTargetLabel = "T3 Code (CodeBuddy)"
 	case model.SourceT3:
-		targetAdapters = []adapter.Adapter{agy.NewT3Only(), claude.New(), codex.New()}
+		targetAdapters = []adapter.Adapter{agy.NewT3Only(), claude.New(), codex.New(), codebuddy.New()}
 		sourceFilter = model.IsT3Source
 		emptyTargetLabel = "T3 Code"
 	case model.SourceGemini:
 		targetAdapters = []adapter.Adapter{gemini.New()}
 	case model.SourceAll:
-		targetAdapters = []adapter.Adapter{codex.New(), claude.New(), workbuddy.New(), agy.New(), gemini.New()}
+		targetAdapters = []adapter.Adapter{codex.New(), claude.New(), workbuddy.New(), codebuddy.New(), agy.New(), gemini.New()}
 	}
 
 	// Collect concurrently across sources (1 source = direct; multi-source = parallel goroutines)
@@ -339,7 +346,7 @@ func runCacheCommand(opts *Options, stdout, stderr io.Writer) int {
 		}
 		// Rebuild across all 3 default sources immediately
 		t0 := time.Now()
-		adapters := []adapter.Adapter{codex.New(), claude.New(), workbuddy.New(), agy.New(), gemini.New()}
+		adapters := []adapter.Adapter{codex.New(), claude.New(), workbuddy.New(), codebuddy.New(), agy.New(), gemini.New()}
 		totalFiles := 0
 		for _, adp := range adapters {
 			res, err := adp.Collect(adapter.CollectOptions{Cache: store})

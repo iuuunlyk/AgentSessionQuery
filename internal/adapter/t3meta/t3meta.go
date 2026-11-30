@@ -29,15 +29,21 @@ var (
 )
 
 func canonicalProvider(raw string) string {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
+	low := strings.ToLower(strings.TrimSpace(raw))
+	switch low {
 	case "antigravity", "agy":
 		return "antigravity"
 	case "claude", "claudeagent", "claude-agent", "claude_agent":
 		return "claudeagent"
 	case "codex":
 		return "codex"
+	case "codebuddy", "codebuddyagent", "codebuddy-agent", "codebuddy_agent", "codebuddy-code", "codebuddy_code":
+		return "codebuddy"
 	default:
-		return strings.ToLower(strings.TrimSpace(raw))
+		if strings.Contains(low, "codebuddy") {
+			return "codebuddy"
+		}
+		return low
 	}
 }
 

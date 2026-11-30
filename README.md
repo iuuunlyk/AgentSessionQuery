@@ -1,8 +1,8 @@
 # AgentsSessionQuery（asq）
 
-一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.0.1`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
+一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.1.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
-支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**Antigravity**（独立 CLI 与 T3 Code 运行态）、**T3 Code** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
+支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI 与 T3 Code 运行态）、**T3 Code** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
 ---
 
@@ -12,8 +12,8 @@
 - **百毫秒级增量查询**：首次扫描后，在 `~/.asq/cache.db` 按 `(文件路径, 修改时间, 文件大小)` 缓存单遍流式解析结果；日常查询只增量解析有变动的文件，全量跨源检索毫秒级返回。
 - **数据源严格只读**：绝不修改任何 AI 客户端的会话目录、JSONL 日志或 SQLite 数据库（全部以 `?mode=ro` 只读打开）；派生缓存独立存放在 `~/.asq/cache.db`，随时可用 `asq cache rebuild` 重建或直接删除。
 - **全来源覆盖与 T3 归属识别**：
-  - 原生客户端：`codex`、`claude`、`workbuddy`、`antigravity`、`gemini`；
-  - T3 Code 运行态：通过只读关联 `~/.t3/userdata/statev2.sqlite` 精准识别 T3 启动的会话归属并同步界面中文标题，以 `t3-agy` / `t3-claude` / `t3-codex` 区分来源，支持 `asq t3` 一键汇总 T3 全部会话、`asq all` 联合查询全部数据源。
+  - 原生客户端：`codex`、`claude`、`workbuddy`、`codebuddy`、`antigravity`、`gemini`；
+  - T3 Code 运行态：通过只读关联 `~/.t3/userdata/statev2.sqlite` 精准识别 T3 启动的会话归属并同步界面中文标题，以 `t3-agy` / `t3-claude` / `t3-codex` / `t3-cb` 区分来源，支持 `asq t3` 一键汇总 T3 全部会话、`asq all` 联合查询全部数据源。
 - **口径精确且一致**：
   - 6 桶 Token 恒等式：`Tokens = InputTokens + OutputTokens + CacheReadTokens + CacheWriteTokens + ReasoningTokens`；
   - Codex 采用对齐 `tokscale` 的 stateful-delta 算法；Claude 按 `(message.id, requestId)` 去重 MAX 合并；WorkBuddy 完整支持显示积分（`Credits`）与实际积分（`ACredits`）双口径、软删除会话与 `agent-*` 子智能体。
@@ -30,7 +30,7 @@
 flowchart LR
     U["用户终端<br/>asq <来源> [选项]"] --> CLI["CLI 入口与参数校验<br/>(cmd/asq + internal/cli)"]
     CLI --> ADP["多源并发只读采集<br/>(internal/adapter/*)"]
-    ADP -->|只读扫描| SRC["本机各客户端数据目录<br/>~/.codex · ~/.claude · ~/.workbuddy<br/>~/.gemini · ~/.t3/userdata"]
+    ADP -->|只读扫描| SRC["本机各客户端数据目录<br/>~/.codex · ~/.claude · ~/.workbuddy · ~/.codebuddy<br/>~/.gemini · ~/.t3/userdata"]
     ADP <-->|"(path, mtime, size) 指纹比对"| CACHE[("本地派生增量缓存<br/>~/.asq/cache.db (SQLite WAL)")]
     ADP --> Q["统一查询内核 FilterAndSort<br/>(internal/index)"]
     Q --> OUT["输出渲染<br/>表格视图 / -c -s 详情 / -AsJson"]
@@ -53,16 +53,18 @@ flowchart LR
 | `asq codex` | 全部 Codex 会话（原生 + T3 下 Codex） | `codex` / `t3-codex` | `~/.codex/sessions/**/*.jsonl` + `session_index.jsonl` |
 | `asq claude` | 全部 Claude Code 会话（原生 + T3 下 Claude） | `claude` / `t3-claude` | `~/.claude/projects/**/*.jsonl` |
 | `asq workbuddy` | WorkBuddy 会话（空间、任务、子智能体） | `workbuddy` | `~/.workbuddy/workbuddy.db` + `projects/**/*.jsonl` |
+| `asq codebuddy` | 全部 CodeBuddy 会话（原生 CLI + T3 下 CodeBuddy） | `codebuddy` / `t3-cb` | `~/.codebuddy/projects/**/*.jsonl` |
 | `asq agy` | 全部 Antigravity 会话（原生 CLI + T3 下 Antigravity） | `antigravity` / `t3-agy` | `~/.gemini/antigravity-cli` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
 | `asq antigravity` | 仅原生独立 Antigravity CLI 会话 | `antigravity` | `~/.gemini/antigravity-cli` |
-| `asq t3` | **T3 Code 下全部会话**（不限智能体/模型） | `t3-agy` / `t3-claude` / `t3-codex` | `~/.t3/userdata/statev2.sqlite` + 对应 provider 目录 |
+| `asq t3` | **T3 Code 下全部会话**（不限智能体/模型） | `t3-agy` / `t3-claude` / `t3-codex` / `t3-cb` | `~/.t3/userdata/statev2.sqlite` + 对应 provider 目录 |
 | `asq t3-agy` | 仅 T3 Code 下的 Antigravity 会话 | `t3-agy` | `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
 | `asq t3-claude` | 仅 T3 Code 下的 Claude Code 会话 | `t3-claude` | `~/.claude/projects/**/*.jsonl`（按 `statev2.sqlite` 归属筛选） |
 | `asq t3-codex` | 仅 T3 Code 下的 Codex 会话 | `t3-codex` | `~/.codex/sessions/**/*.jsonl`（按 `statev2.sqlite` 归属筛选） |
+| `asq t3-cb` | 仅 T3 Code 下的 CodeBuddy 会话 | `t3-cb` | `~/.codebuddy/projects/**/*.jsonl`（按 `statev2.sqlite` 归属筛选） |
 | `asq gemini` | Google Gemini CLI 会话 | `gemini` | `~/.gemini/tmp/*/chats/session-*.json` |
 | `asq all` | 跨客户端联合查询全部已安装数据源 | 上述全部来源名 | 并发扫描全部已安装数据源 |
 
-> 注：`asq claude` 与 `asq codex` 采用家族视图——当结果中存在对应 T3 会话时，表格首列会自动显示 `Source` 列区分原生与 `t3-*`；若全是原生会话则保持紧凑布局。
+> 注：`asq claude`、`asq codex` 与 `asq codebuddy` 采用家族视图——当结果中存在对应 T3 会话时，表格首列会自动显示 `Source` 列区分原生与 `t3-*`；若全是原生会话则保持紧凑布局。
 
 ---
 
@@ -126,8 +128,8 @@ if ($userPath -notlike "*$binDir*") {
 4. **重开终端验证生效**：
 
 ```powershell
-Get-Command asq        # CommandType 应为 Application，Version 为 2.0.1.0，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.0.1
+Get-Command asq        # CommandType 应为 Application，Version 为 2.1.0.0，Source 指向 asq.exe
+asq -v                 # 应输出 asq v2.1.0
 ```
 
 ---
@@ -181,11 +183,13 @@ asq cache rebuild   # 清空并全量重建增量索引缓存
 ```powershell
 asq codex -g                                   # 全局最近 20 条 Codex 会话（含 t3-codex）
 asq claude -g -d today                         # 今日活动的 Claude 会话（含 t3-claude）
+asq codebuddy -g                               # 全部 CodeBuddy 会话（codebuddy + t3-cb）
 asq agy -g                                     # 全部 Antigravity 会话（antigravity + t3-agy）
 asq antigravity -g                             # 仅原生独立 CLI 的 Antigravity 会话
-asq t3 -g                                      # T3 Code 下全部会话（t3-agy + t3-claude + t3-codex）
+asq t3 -g                                      # T3 Code 下全部会话（t3-agy + t3-claude + t3-codex + t3-cb）
 asq t3-agy -g                                  # 仅 T3 Code 下的 Antigravity 会话
 asq t3-claude -g                               # 仅 T3 Code 下的 Claude Code 会话
+asq t3-cb -g                                   # 仅 T3 Code 下的 CodeBuddy 会话
 asq workbuddy -g -Tokens -Credits -ActualCredits  # WorkBuddy 列表同时展示 Token 与双积分
 asq workbuddy -s ag-2046da                     # 用列表缩略号直查子智能体详情
 asq all -g -d week -o Tokens -MainOnly         # 本周全客户端主会话按 Token 降序排行
@@ -226,6 +230,7 @@ AgentSessionQuery/
 │   │   ├── codex/            # OpenAI Codex（stateful-delta 6 桶算法 + GBK mojibake 修复）
 │   │   ├── claude/           # Claude Code（(message.id, requestId) 去重 MAX 合并 + 模型别名）
 │   │   ├── workbuddy/        # WorkBuddy（只读 SQLite + transcript 解析 + 显示/实际双积分）
+│   │   ├── codebuddy/        # CodeBuddy CLI（单遍流式解析 + 6 桶 Token + 积分 + T3 t3-cb 归属）
 │   │   ├── agy/              # Antigravity（原生 CLI + T3 Code 运行态，过滤空探测会话）
 │   │   └── gemini/           # Google Gemini CLI（session-*.json + cached 扣除重算）
 │   ├── index/                # ~/.asq/cache.db 增量派生缓存与统一 FilterAndSort 查询管道
