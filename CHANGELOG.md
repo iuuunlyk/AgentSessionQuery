@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-01
+
+### Fixed（修复）
+
+- `asq t3`、`asq all`、`asq agy`、`asq gemini`、`asq codex`、`asq claude` 等查询传入 `-Turns`、`-Requests`、`-HideStatus`、`-ActualCredits` 时列表未生效的问题，同时补齐 Codex 与 Claude 的轮次和请求数统计。
+- 当前展示结果不含退化会话或未显示 `Tokens` 列时仍误报 Token 退化 `WARNING` 的问题，并在提示文案中明确归属 WorkBuddy。
+
 ## [2.1.0] - 2026-11-30
 
 ### Added（新增）

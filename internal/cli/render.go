@@ -149,7 +149,7 @@ func writeTokenFallbackWarning(w io.Writer, detected bool) {
 	if !detected {
 		return
 	}
-	const msg = "WARNING: 部分会话未找到 transcript，Tokens 已退化到 session_usage.used 兜底口径（仅供量级参考，非精确值）。"
+	const msg = "WARNING: 当前结果中部分 WorkBuddy 会话未找到 transcript，Tokens 已退化到 session_usage.used 兜底口径（仅供量级参考，非精确值）。"
 	if isTerminal(w) {
 		fmt.Fprintf(w, "%s%s%s\n", ansiDarkGray, msg, ansiReset)
 	} else {
@@ -534,6 +534,8 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
 		writeTokenTree(w, s.Tokens)
+		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
+		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
 		fmt.Fprintf(w, "%-17s %s\n", "ResumeCommand:", s.ResumeCommand)
 	case model.IsClaudeFamily(s.Source):
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
@@ -543,6 +545,8 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 		fmt.Fprintf(w, "%-17s %s\n", "RoutingName:", s.RoutingName)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
 		writeTokenTree(w, s.Tokens)
+		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
+		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
 		fmt.Fprintf(w, "%-17s %s\n", "GitBranch:", s.GitBranch)
 		fmt.Fprintf(w, "%-17s %s\n", "Mode:", s.Mode)
 		msgCnt := ""
@@ -690,6 +694,27 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		mode:       "end",
 		valueFn:    func(s model.Session) string { return FormatIntComma(s.Tokens.Total) },
 	}
+	turnsCol := columnDef{
+		header:     "Turns",
+		alignRight: true,
+		mode:       "end",
+		valueFn:    func(s model.Session) string { return FormatIntComma(s.Turns) },
+	}
+	requestsCol := columnDef{
+		header:     "Requests",
+		alignRight: true,
+		mode:       "end",
+		valueFn:    func(s model.Session) string { return FormatIntComma(s.Requests) },
+	}
+	appendTurnReq := func(cols []columnDef) []columnDef {
+		if opts.Turns {
+			cols = append(cols, turnsCol)
+		}
+		if opts.Requests {
+			cols = append(cols, requestsCol)
+		}
+		return cols
+	}
 
 	switch opts.Source {
 	case model.SourceCodex, model.SourceT3Codex:
@@ -704,8 +729,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			titleCol,
 			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
 			tokensCol,
-			wsCol,
 		)
+		cols = appendTurnReq(cols)
+		cols = append(cols, wsCol)
 		return cols
 	case model.SourceClaude, model.SourceT3Claude:
 		var cols []columnDef
@@ -718,8 +744,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			titleCol,
 			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
 			tokensCol,
-			wsCol,
 		)
+		cols = appendTurnReq(cols)
+		cols = append(cols, wsCol)
 		return cols
 	case model.SourceWorkBuddy:
 		cols := []columnDef{
@@ -761,40 +788,34 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 				valueFn:    func(s model.Session) string { return FormatCreditsDisplay(s, true) },
 			})
 		}
-		if opts.Turns {
-			cols = append(cols, columnDef{
-				header:     "Turns",
-				alignRight: true,
-				mode:       "end",
-				valueFn:    func(s model.Session) string { return FormatIntComma(s.Turns) },
-			})
-		}
-		if opts.Requests {
-			cols = append(cols, columnDef{
-				header:     "Requests",
-				alignRight: true,
-				mode:       "end",
-				valueFn:    func(s model.Session) string { return FormatIntComma(s.Requests) },
-			})
-		}
+		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
 	case model.SourceAgy, model.SourceAntigravity, model.SourceT3Agy:
-		return []columnDef{
+		cols := []columnDef{
 			sourceCol,
 			sidCol,
 			timeFullCol,
 			titleCol,
 			{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-			{header: "Status", maxWidth: 10, mode: "end", valueFn: func(s model.Session) string {
-				if strings.TrimSpace(s.Status) == "" {
-					return "-"
-				}
-				return s.Status
-			}},
-			tokensCol,
-			wsCol,
 		}
+		if !opts.HideStatus {
+			cols = append(cols, columnDef{
+				header:   "Status",
+				maxWidth: 10,
+				mode:     "end",
+				valueFn: func(s model.Session) string {
+					if strings.TrimSpace(s.Status) == "" {
+						return "-"
+					}
+					return s.Status
+				},
+			})
+		}
+		cols = append(cols, tokensCol)
+		cols = appendTurnReq(cols)
+		cols = append(cols, wsCol)
+		return cols
 	case model.SourceCodeBuddy, model.SourceT3CB:
 		var cols []columnDef
 		if opts.Source == model.SourceT3CB || hasAnyT3Session(sessions) {
@@ -815,33 +836,28 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 				valueFn:    func(s model.Session) string { return FormatCreditsDisplay(s, false) },
 			})
 		}
-		if opts.Turns {
+		if opts.ActualCredits {
 			cols = append(cols, columnDef{
-				header:     "Turns",
+				header:     "ACredits",
 				alignRight: true,
 				mode:       "end",
-				valueFn:    func(s model.Session) string { return FormatIntComma(s.Turns) },
+				valueFn:    func(s model.Session) string { return FormatCreditsDisplay(s, true) },
 			})
 		}
-		if opts.Requests {
-			cols = append(cols, columnDef{
-				header:     "Requests",
-				alignRight: true,
-				mode:       "end",
-				valueFn:    func(s model.Session) string { return FormatIntComma(s.Requests) },
-			})
-		}
+		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
 	case model.SourceGemini:
-		return []columnDef{
+		cols := []columnDef{
 			sidCol,
 			timeFullCol,
 			titleCol,
 			{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
 			tokensCol,
-			wsCol,
 		}
+		cols = appendTurnReq(cols)
+		cols = append(cols, wsCol)
+		return cols
 	default: // all & t3 (unified cross-source table)
 		cols := []columnDef{
 			sourceCol,
@@ -877,6 +893,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 				},
 			})
 		}
+		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
 	}

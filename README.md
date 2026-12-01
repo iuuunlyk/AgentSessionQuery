@@ -1,6 +1,6 @@
 # AgentsSessionQuery（asq）
 
-一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.1.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
+一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.1.1`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
 支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI 与 T3 Code 运行态）、**T3 Code** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
@@ -128,8 +128,8 @@ if ($userPath -notlike "*$binDir*") {
 4. **重开终端验证生效**：
 
 ```powershell
-Get-Command asq        # CommandType 应为 Application，Version 为 2.1.0.0，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.1.0
+Get-Command asq        # CommandType 应为 Application，Version 为 2.1.1.0，Source 指向 asq.exe
+asq -v                 # 应输出 asq v2.1.1
 ```
 
 ---
@@ -158,18 +158,23 @@ asq -v                 # 应输出 asq v2.1.0
 | `-h`, `-?`, `--help` | 显示完整中文帮助 |
 | `-v`, `-Version` | 显示当前版本号 |
 
+### 可选列表列开关
+
+| 参数 | 说明 |
+| --- | --- |
+| `-Turns` | 列表显示轮次数列 `Turns`（全来源支持，默认隐藏） |
+| `-Requests` | 列表显示请求数列 `Requests`（全来源支持，默认隐藏） |
+| `-Credits` | 列表显示显示积分列 `Credits`（`workbuddy` / `codebuddy` / `t3-cb` / `t3` / `all`，默认隐藏） |
+| `-ActualCredits` | 列表显示实际积分列 `ACredits`（`workbuddy` / `codebuddy` / `t3-cb` / `t3` / `all`，默认隐藏，可与 `-Credits` 并排） |
+| `-HideStatus` | 列表隐藏 `Status` 列（`workbuddy` / `agy` / `antigravity` / `t3-agy` 默认显示时生效） |
+| `-Tokens` | WorkBuddy 列表显示 `Tokens` 列（其余来源默认已显示） |
+
 ### WorkBuddy 专属选项
 
 | 参数 | 说明 |
 | --- | --- |
 | `-Type <任务\|空间>` | 按会话类型筛选 |
 | `-DbPath <路径>` | 指定 `workbuddy.db` 路径 |
-| `-HideStatus` | 列表隐藏 `Status` 列（默认显示） |
-| `-Tokens` | 列表显示 `Tokens` 列（默认隐藏） |
-| `-Credits` | 列表显示显示积分列 `Credits`（默认隐藏） |
-| `-ActualCredits` | 列表显示实际积分列 `ACredits`（默认隐藏，可与 `-Credits` 并排） |
-| `-Turns` | 列表显示轮次数列 `Turns`（默认隐藏） |
-| `-Requests` | 列表显示请求数列 `Requests`（默认隐藏） |
 
 ### 缓存子命令
 

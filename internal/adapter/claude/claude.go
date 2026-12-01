@@ -76,6 +76,7 @@ func buildResumeCommand(sessionID, workspacePath string) string {
 
 type claudeLine struct {
 	Type         string         `json:"type"`
+	IsMeta       bool           `json:"isMeta"`
 	Timestamp    string         `json:"timestamp"`
 	Cwd          string         `json:"cwd"`
 	GitBranch    *string        `json:"gitBranch"`
@@ -85,9 +86,10 @@ type claudeLine struct {
 	RequestID    string         `json:"requestId"`
 	Usage        map[string]any `json:"usage"`
 	Message      *struct {
-		ID    string         `json:"id"`
-		Model string         `json:"model"`
-		Usage map[string]any `json:"usage"`
+		ID      string         `json:"id"`
+		Model   string         `json:"model"`
+		Content any            `json:"content"`
+		Usage   map[string]any `json:"usage"`
 	} `json:"message"`
 }
 
@@ -105,6 +107,8 @@ type cachedClaudeFile struct {
 	HasActivity    bool                 `json:"has_activity"`
 	RawModel       string               `json:"raw_model"`
 	Tokens         model.TokenBreakdown `json:"tokens"`
+	Requests       int64                `json:"requests"`
+	Turns          int64                `json:"turns"`
 }
 
 type claudeDedupBucket struct {
@@ -114,11 +118,30 @@ type claudeDedupBucket struct {
 	cacheWrite int64
 }
 
+func isHumanUserTurn(content any) bool {
+	switch c := content.(type) {
+	case string:
+		return strings.TrimSpace(c) != ""
+	case []any:
+		for _, item := range c {
+			if m, ok := item.(map[string]any); ok {
+				if t, _ := m["type"].(string); t != "tool_result" {
+					return true
+				}
+			} else if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func parseClaudeTranscript(path, sessionID string, fileModTime time.Time) cachedClaudeFile {
 	res := cachedClaudeFile{SessionID: sessionID}
 	var lastTS string
 	var lastModel string
 	var aggInput, aggOutput, aggCacheRead, aggCacheWrite int64
+	var unkeyedRequests, userTurns int64
 	dedup := make(map[string]*claudeDedupBucket)
 
 	_ = adapter.ScanLines(path, func(line []byte) {
@@ -155,6 +178,10 @@ func parseClaudeTranscript(path, sessionID string, fileModTime time.Time) cached
 
 		if o.Message != nil && o.Message.Model != "" && o.Message.Model != "<synthetic>" {
 			lastModel = o.Message.Model
+		}
+
+		if o.Type == "user" && !o.IsMeta && o.Message != nil && isHumanUserTurn(o.Message.Content) {
+			userTurns++
 		}
 
 		if o.Type == "assistant" {
@@ -217,6 +244,7 @@ func parseClaudeTranscript(path, sessionID string, fileModTime time.Time) cached
 					aggOutput += fo
 					aggCacheRead += fc
 					aggCacheWrite += fw
+					unkeyedRequests++
 				}
 			}
 		}
@@ -238,6 +266,8 @@ func parseClaudeTranscript(path, sessionID string, fileModTime time.Time) cached
 		CacheWrite: aggCacheWrite,
 		Reasoning:  0,
 	}
+	res.Requests = int64(len(dedup)) + unkeyedRequests
+	res.Turns = userTurns
 
 	var lastActivity time.Time
 	if lastTS != "" {
@@ -417,6 +447,8 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			HasModel:        canonicalMod != "",
 			Tokens:          parsed.Tokens,
 			TokenSource:     "transcript",
+			Requests:        parsed.Requests,
+			Turns:           parsed.Turns,
 			TranscriptPath:  normPath,
 			ResumeCommand:   resumeCmd,
 		})

@@ -114,6 +114,8 @@ type cachedCodexFile struct {
 	Model         string               `json:"model"`
 	HasModel      bool                 `json:"has_model"`
 	Tokens        model.TokenBreakdown `json:"tokens"`
+	Requests      int64                `json:"requests"`
+	Turns         int64                `json:"turns"`
 }
 
 type codexTotals struct {
@@ -228,13 +230,15 @@ func parseCodexTranscript(path, sessionID string) cachedCodexFile {
 	var turnModel, fallbackModel string
 	var prev *codexTotals
 	var aggInput, aggOutput, aggCacheRead, aggReasoning int64
+	var requestsCount, taskStartedTurns, turnContextTurns int64
 
 	_ = adapter.ScanLines(path, func(line []byte) {
 		lineNum++
 		wantMeta := !metaFound && lineNum <= 20 && bytes.Contains(line, []byte(`"session_meta"`))
 		wantModel := bytes.Contains(line, []byte(`"model"`))
 		wantToken := bytes.Contains(line, []byte(`token_count`))
-		if !wantMeta && !wantModel && !wantToken {
+		wantTurn := bytes.Contains(line, []byte(`"task_started"`)) || bytes.Contains(line, []byte(`"turn_context"`))
+		if !wantMeta && !wantModel && !wantToken && !wantTurn {
 			return
 		}
 
@@ -244,6 +248,14 @@ func parseCodexTranscript(path, sessionID string) cachedCodexFile {
 		}
 		topType, _ := obj["type"].(string)
 		payload, _ := obj["payload"].(map[string]any)
+
+		if topType == "turn_context" {
+			turnContextTurns++
+		} else if topType == "event_msg" && payload != nil {
+			if pt, _ := payload["type"].(string); pt == "task_started" {
+				taskStartedTurns++
+			}
+		}
 
 		// 1) session_meta (first 20 lines)
 		if wantMeta && topType == "session_meta" && payload != nil {
@@ -352,6 +364,7 @@ func parseCodexTranscript(path, sessionID string) cachedCodexFile {
 					aggOutput += to
 					aggCacheRead += tc
 					aggReasoning += tr
+					requestsCount++
 				}
 			}
 		}
@@ -372,6 +385,12 @@ func parseCodexTranscript(path, sessionID string) cachedCodexFile {
 		CacheRead:  aggCacheRead,
 		CacheWrite: 0,
 		Reasoning:  aggReasoning,
+	}
+	res.Requests = requestsCount
+	if taskStartedTurns > 0 {
+		res.Turns = taskStartedTurns
+	} else {
+		res.Turns = turnContextTurns
 	}
 	return res
 }
@@ -499,6 +518,8 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			HasModel:       parsed.HasModel,
 			Tokens:         parsed.Tokens,
 			TokenSource:    "transcript",
+			Requests:       parsed.Requests,
+			Turns:          parsed.Turns,
 			TranscriptPath: normPath,
 			ResumeCommand:  "codex resume " + sessionID + " --dangerously-bypass-approvals-and-sandbox",
 		})

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const AppVersion = "v2.1.0"
+const AppVersion = "v2.1.1"
 
 type Options struct {
 	Subcommand string // "" | "cache"
@@ -588,15 +588,17 @@ func HelpText() string {
   -h, -?, --help             显示帮助
   -v, -Version               显示版本号
 
+可选列表列开关:
+  -Turns                     列表显示轮次数列 Turns（全来源支持，默认隐藏）
+  -Requests                  列表显示请求数列 Requests（全来源支持，默认隐藏）
+  -Credits                   列表显示显示积分列 Credits（WorkBuddy / CodeBuddy / t3 / all，默认隐藏）
+  -ActualCredits             列表显示实际积分列 ACredits（WorkBuddy / CodeBuddy / t3 / all，默认隐藏）
+  -HideStatus                列表隐藏 Status 列（WorkBuddy / Antigravity 默认显示时生效）
+  -Tokens                    WorkBuddy 列表显示 Tokens 列（其余来源默认已显示）
+
 WorkBuddy 专属选项:
   -Type <任务|空间>          按会话类型筛选
   -DbPath <路径>             指定 workbuddy.db 路径
-  -HideStatus                列表隐藏 Status 列（默认显示）
-  -Tokens                    列表显示 Tokens 列（默认隐藏）
-  -Credits                   列表显示显示积分列 Credits（默认隐藏）
-  -ActualCredits             列表显示实际积分列 ACredits（默认隐藏，可与 -Credits 并排）
-  -Turns                     列表显示轮次数列（默认隐藏）
-  -Requests                  列表显示请求数列（默认隐藏）
 
 数据源路径覆盖:
   -RootPath <路径>           指定 Codex / Claude / CodeBuddy 数据根目录

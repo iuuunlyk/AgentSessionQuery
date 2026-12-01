@@ -322,7 +322,9 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 
 	RenderTable(stdout, opts, qres.Sessions, searchScope, hasAnyQuery)
 	writeResultCount(stdout, len(qres.Sessions), qres.MatchedCount)
-	writeTokenFallbackWarning(stdout, qres.TokenFallbackWarning)
+	if opts.Source != model.SourceWorkBuddy || opts.Tokens || strings.EqualFold(opts.SortBy, "tokens") {
+		writeTokenFallbackWarning(stdout, qres.TokenFallbackWarning)
+	}
 	return 0
 }
 

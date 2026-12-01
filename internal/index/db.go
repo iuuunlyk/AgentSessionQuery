@@ -16,7 +16,7 @@ import (
 )
 
 // CacheSchemaVersion bumps whenever parser or index schema changes to auto-invalidate stale cache.
-const CacheSchemaVersion = 1
+const CacheSchemaVersion = 2
 
 // FileFingerprint uniquely tracks whether a source file changed on disk.
 type FileFingerprint struct {
@@ -300,15 +300,19 @@ func MarshalPayload(v any) ([]byte, error) {
 	return json.Marshal(v)
 }
 
+func hasUsedFallback(sessions []model.Session) bool {
+	for _, s := range sessions {
+		if s.TokenSource == "used_fallback" {
+			return true
+		}
+	}
+	return false
+}
+
 // FilterAndSort executes the unified QuerySpec filter/sort/limit pipeline.
 // Keeping this in one canonical place guarantees CLI and future Web UI return identical results.
 func FilterAndSort(all []model.Session, spec model.QuerySpec, screenCap int) model.QueryResult {
 	var res model.QueryResult
-	for _, s := range all {
-		if s.TokenSource == "used_fallback" {
-			res.TokenFallbackWarning = true
-		}
-	}
 
 	// Single-session lookup (-s) runs BEFORE workspace filter (matching v1.7.5 contract).
 	if strings.TrimSpace(spec.SessionID) != "" {
@@ -338,6 +342,7 @@ func FilterAndSort(all []model.Session, spec model.QuerySpec, screenCap int) mod
 		}
 		res.Sessions = matched
 		res.MatchedCount = len(matched)
+		res.TokenFallbackWarning = hasUsedFallback(matched)
 		return res
 	}
 
@@ -458,6 +463,7 @@ func FilterAndSort(all []model.Session, spec model.QuerySpec, screenCap int) mod
 		sliced = sliced[:effLimit]
 	}
 	res.Sessions = sliced
+	res.TokenFallbackWarning = hasUsedFallback(sliced)
 	return res
 }
 

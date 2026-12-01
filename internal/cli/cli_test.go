@@ -13,6 +13,7 @@ import (
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/workbuddy"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
 )
 
 func testdataDir(t *testing.T) string {
@@ -333,5 +334,112 @@ func TestWorkBuddyTableAndShortIDLookup(t *testing.T) {
 	code = Run([]string{"workbuddy", "-DbPath", db, "-s", "11111111", "-CachePath", cachePath}, &out, &errBuf)
 	if code != 0 || !strings.Contains(out.String(), "Alpha 任务（改名）") || !strings.Contains(out.String(), "Credits:") {
 		t.Errorf("short-id -s lookup failed (code=%d):\n%s", code, out.String())
+	}
+}
+
+func TestOptionalColumnsAcrossAllSources(t *testing.T) {
+	// Verify buildColumns honors -Turns / -Requests / -HideStatus / -ActualCredits across all sources
+	sampleSess := []model.Session{
+		{
+			Source:        model.SourceT3Agy,
+			SessionID:     "11111111-2222-3333-4444-555555555555",
+			Title:         "demo",
+			Model:         "gemini-4-neon",
+			Status:        "running",
+			Turns:         5,
+			Requests:      12,
+			WorkspacePath: `D:\Work\Demo`,
+		},
+	}
+
+	headersOf := func(opts *Options) string {
+		cols := buildColumns(opts, sampleSess)
+		names := make([]string, len(cols))
+		for i, c := range cols {
+			names[i] = c.header
+		}
+		return strings.Join(names, ",")
+	}
+
+	for _, src := range []string{
+		model.SourceT3, model.SourceAll,
+		model.SourceCodex, model.SourceT3Codex,
+		model.SourceClaude, model.SourceT3Claude,
+		model.SourceWorkBuddy,
+		model.SourceCodeBuddy, model.SourceT3CB,
+		model.SourceAgy, model.SourceAntigravity, model.SourceT3Agy,
+		model.SourceGemini,
+	} {
+		h := headersOf(&Options{Source: src, Turns: true, Requests: true})
+		if !strings.Contains(h, "Turns") || !strings.Contains(h, "Requests") {
+			t.Errorf("source=%s with -Turns -Requests missing columns: got [%s]", src, h)
+		}
+	}
+
+	// Agy family respects -HideStatus
+	if h := headersOf(&Options{Source: model.SourceAgy, HideStatus: true}); strings.Contains(h, "Status") {
+		t.Errorf("agy with -HideStatus should hide Status column, got [%s]", h)
+	}
+	// CodeBuddy supports -ActualCredits
+	if h := headersOf(&Options{Source: model.SourceCodeBuddy, ActualCredits: true}); !strings.Contains(h, "ACredits") {
+		t.Errorf("codebuddy with -ActualCredits should include ACredits column, got [%s]", h)
+	}
+
+	// Verify Codex and Claude adapters populate real Requests/Turns and display columns end-to-end
+	td := testdataDir(t)
+	cachePath := filepath.Join(t.TempDir(), "turnreq.db")
+	var out, errBuf bytes.Buffer
+
+	code := Run([]string{"codex", "-RootPath", filepath.Join(td, "fixtures", "sample-codex"), "-Global", "-Turns", "-Requests", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), "Turns") || !strings.Contains(out.String(), "Requests") {
+		t.Errorf("codex -Turns -Requests failed (code=%d):\n%s\nstderr:%s", code, out.String(), errBuf.String())
+	}
+
+	out.Reset()
+	code = Run([]string{"claude", "-RootPath", filepath.Join(td, "fixtures", "sample-claude"), "-Global", "-Turns", "-Requests", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), "Turns") || !strings.Contains(out.String(), "Requests") {
+		t.Errorf("claude -Turns -Requests failed (code=%d):\n%s\nstderr:%s", code, out.String(), errBuf.String())
+	}
+}
+
+func TestTokenFallbackWarningScopeAndWording(t *testing.T) {
+	td := testdataDir(t)
+	db := filepath.Join(td, "fixtures", "sample-workbuddy", "workbuddy.db")
+	cachePath := filepath.Join(t.TempDir(), "warn.db")
+
+	var out, errBuf bytes.Buffer
+
+	// 1) Exact transcript session (-s 11111111) must NOT trigger fallback warning
+	code := Run([]string{"workbuddy", "-DbPath", db, "-s", "11111111", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || strings.Contains(out.String(), "WARNING:") {
+		t.Errorf("exact transcript -s lookup should not emit WARNING (code=%d):\n%s", code, out.String())
+	}
+
+	// 2) Fallback session (-s 33333333) MUST emit scoped WorkBuddy warning
+	out.Reset()
+	code = Run([]string{"workbuddy", "-DbPath", db, "-s", "33333333", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), "当前结果中部分 WorkBuddy 会话未找到 transcript") {
+		t.Errorf("fallback -s lookup should emit scoped WorkBuddy WARNING (code=%d):\n%s", code, out.String())
+	}
+
+	// 3) Default workbuddy list without -Tokens does NOT emit token warning even when 33333333 is in list
+	out.Reset()
+	code = Run([]string{"workbuddy", "-DbPath", db, "-Global", "-n", "20", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || strings.Contains(out.String(), "WARNING:") {
+		t.Errorf("default workbuddy table without -Tokens should not emit WARNING (code=%d):\n%s", code, out.String())
+	}
+
+	// 4) Workbuddy list WITH -Tokens and containing 33333333 MUST emit scoped warning
+	out.Reset()
+	code = Run([]string{"workbuddy", "-DbPath", db, "-Global", "-n", "20", "-Tokens", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), "当前结果中部分 WorkBuddy 会话未找到 transcript") {
+		t.Errorf("workbuddy -Tokens table with fallback session should emit WARNING (code=%d):\n%s", code, out.String())
+	}
+
+	// 5) Workbuddy -Tokens top 5 (none of top 5 is used_fallback) must NOT emit warning
+	out.Reset()
+	code = Run([]string{"workbuddy", "-DbPath", db, "-Global", "-n", "5", "-Tokens", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || strings.Contains(out.String(), "WARNING:") {
+		t.Errorf("top-5 all-transcript table should not emit WARNING (code=%d):\n%s", code, out.String())
 	}
 }
