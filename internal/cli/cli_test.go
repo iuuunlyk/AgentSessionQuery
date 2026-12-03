@@ -362,12 +362,13 @@ func TestOptionalColumnsAcrossAllSources(t *testing.T) {
 	}
 
 	allSources := []string{
-		model.SourceT3, model.SourceAll,
-		model.SourceCodex, model.SourceT3Codex,
-		model.SourceClaude, model.SourceT3Claude,
+		model.SourceT3, model.SourceOrca, model.SourceAll,
+		model.SourceCodex, model.SourceT3Codex, model.SourceOrcaCodex,
+		model.SourceClaude, model.SourceT3Claude, model.SourceOrcaClaude,
 		model.SourceWorkBuddy,
-		model.SourceCodeBuddy, model.SourceT3CB,
-		model.SourceAgy, model.SourceAntigravity, model.SourceT3Agy,
+		model.SourceCodeBuddy, model.SourceT3CB, model.SourceOrcaCB,
+		model.SourceAgy, model.SourceAntigravity, model.SourceT3Agy, model.SourceOrcaAgy,
+		model.SourceKimi, model.SourceT3Kimi, model.SourceOrcaKimi,
 		model.SourceGemini,
 	}
 	for _, src := range allSources {
@@ -382,7 +383,7 @@ func TestOptionalColumnsAcrossAllSources(t *testing.T) {
 			t.Errorf("source=%s with -HideStatus should hide Status column, got [%s]", src, hHide)
 		}
 	}
-	for _, src := range []string{model.SourceClaude, model.SourceT3Claude} {
+	for _, src := range []string{model.SourceClaude, model.SourceT3Claude, model.SourceOrcaClaude} {
 		var timeWidth int
 		for _, c := range buildColumns(&Options{Source: src}, sampleSess) {
 			if c.header == "LastActivity" {

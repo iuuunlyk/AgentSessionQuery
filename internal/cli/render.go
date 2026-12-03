@@ -190,6 +190,7 @@ type codexJSONRow struct {
 	WorkspacePath    string  `json:"WorkspacePath"`
 	Model            *string `json:"Model"`
 	Status           string  `json:"Status,omitempty"`
+	AdoptedFrom      string  `json:"AdoptedFrom,omitempty"`
 	Tokens           int64   `json:"Tokens"`
 	InputTokens      int64   `json:"InputTokens"`
 	OutputTokens     int64   `json:"OutputTokens"`
@@ -212,6 +213,7 @@ type claudeJSONRow struct {
 	RoutingName      string  `json:"RoutingName"`
 	Model            *string `json:"Model"`
 	Status           string  `json:"Status,omitempty"`
+	AdoptedFrom      string  `json:"AdoptedFrom,omitempty"`
 	Tokens           int64   `json:"Tokens"`
 	InputTokens      int64   `json:"InputTokens"`
 	OutputTokens     int64   `json:"OutputTokens"`
@@ -253,6 +255,7 @@ type agyJSONRow struct {
 	WorkspacePath    string  `json:"WorkspacePath"`
 	Model            *string `json:"Model"`
 	Status           string  `json:"Status"`
+	AdoptedFrom      string  `json:"AdoptedFrom,omitempty"`
 	LastActivity     string  `json:"LastActivity"`
 	Tokens           int64   `json:"Tokens"`
 	InputTokens      int64   `json:"InputTokens"`
@@ -274,6 +277,7 @@ type codebuddyJSONRow struct {
 	WorkspacePath    string   `json:"WorkspacePath"`
 	Model            *string  `json:"Model"`
 	Status           string   `json:"Status"`
+	AdoptedFrom      string   `json:"AdoptedFrom,omitempty"`
 	LastActivity     string   `json:"LastActivity"`
 	Tokens           int64    `json:"Tokens"`
 	InputTokens      int64    `json:"InputTokens"`
@@ -308,6 +312,27 @@ type geminiJSONRow struct {
 	TranscriptPath   string  `json:"TranscriptPath"`
 }
 
+type kimiJSONRow struct {
+	Source           string  `json:"Source"`
+	SessionId        string  `json:"SessionId"`
+	Title            string  `json:"Title"`
+	WorkspacePath    string  `json:"WorkspacePath"`
+	Model            *string `json:"Model"`
+	Status           string  `json:"Status"`
+	AdoptedFrom      string  `json:"AdoptedFrom,omitempty"`
+	LastActivity     string  `json:"LastActivity"`
+	Tokens           int64   `json:"Tokens"`
+	InputTokens      int64   `json:"InputTokens"`
+	OutputTokens     int64   `json:"OutputTokens"`
+	CacheReadTokens  int64   `json:"CacheReadTokens"`
+	CacheWriteTokens int64   `json:"CacheWriteTokens"`
+	ReasoningTokens  int64   `json:"ReasoningTokens"`
+	Requests         int64   `json:"Requests"`
+	Turns            int64   `json:"Turns"`
+	TranscriptPath   string  `json:"TranscriptPath"`
+	ResumeCommand    *string `json:"ResumeCommand"`
+}
+
 type allJSONRow struct {
 	Source           string   `json:"Source"`
 	SessionId        string   `json:"SessionId"`
@@ -326,6 +351,7 @@ type allJSONRow struct {
 	Requests         int64    `json:"Requests"`
 	Turns            int64    `json:"Turns"`
 	Status           string   `json:"Status"`
+	AdoptedFrom      string   `json:"AdoptedFrom,omitempty"`
 	IsSubagent       bool     `json:"IsSubagent"`
 	ParentSessionId  string   `json:"ParentSessionId,omitempty"`
 	TranscriptPath   string   `json:"TranscriptPath"`
@@ -334,8 +360,8 @@ type allJSONRow struct {
 
 func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 	var payload any
-	switch source {
-	case model.SourceCodex, model.SourceT3Codex:
+	switch {
+	case model.IsCodexFamily(source):
 		rows := make([]codexJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, codexJSONRow{
@@ -348,6 +374,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				WorkspacePath:    s.WorkspacePath,
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
+				AdoptedFrom:      s.AdoptedFrom,
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
 				OutputTokens:     s.Tokens.Output,
@@ -359,7 +386,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 			})
 		}
 		payload = rows
-	case model.SourceClaude, model.SourceT3Claude:
+	case model.IsClaudeFamily(source):
 		rows := make([]claudeJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, claudeJSONRow{
@@ -374,6 +401,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				RoutingName:      s.RoutingName,
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
+				AdoptedFrom:      s.AdoptedFrom,
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
 				OutputTokens:     s.Tokens.Output,
@@ -385,7 +413,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 			})
 		}
 		payload = rows
-	case model.SourceWorkBuddy:
+	case source == model.SourceWorkBuddy:
 		rows := make([]workbuddyJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, workbuddyJSONRow{
@@ -413,7 +441,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 			})
 		}
 		payload = rows
-	case model.SourceAgy, model.SourceAntigravity, model.SourceT3Agy:
+	case model.IsAgyFamily(source):
 		rows := make([]agyJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, agyJSONRow{
@@ -423,6 +451,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				WorkspacePath:    s.WorkspacePath,
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
+				AdoptedFrom:      s.AdoptedFrom,
 				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
@@ -438,7 +467,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 			})
 		}
 		payload = rows
-	case model.SourceCodeBuddy, model.SourceT3CB:
+	case model.IsCodeBuddyFamily(source):
 		rows := make([]codebuddyJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, codebuddyJSONRow{
@@ -448,6 +477,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				WorkspacePath:    s.WorkspacePath,
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
+				AdoptedFrom:      s.AdoptedFrom,
 				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
@@ -465,7 +495,32 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 			})
 		}
 		payload = rows
-	case model.SourceGemini:
+	case model.IsKimiFamily(source):
+		rows := make([]kimiJSONRow, 0, len(sessions))
+		for _, s := range sessions {
+			rows = append(rows, kimiJSONRow{
+				Source:           s.Source,
+				SessionId:        s.SessionID,
+				Title:            s.Title,
+				WorkspacePath:    s.WorkspacePath,
+				Model:            strPtrIf(s.HasModel, s.Model),
+				Status:           s.Status,
+				AdoptedFrom:      s.AdoptedFrom,
+				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
+				Tokens:           s.Tokens.Total,
+				InputTokens:      s.Tokens.Input,
+				OutputTokens:     s.Tokens.Output,
+				CacheReadTokens:  s.Tokens.CacheRead,
+				CacheWriteTokens: s.Tokens.CacheWrite,
+				ReasoningTokens:  s.Tokens.Reasoning,
+				Requests:         s.Requests,
+				Turns:            s.Turns,
+				TranscriptPath:   s.TranscriptPath,
+				ResumeCommand:    strPtrIf(s.ResumeCommand != "", s.ResumeCommand),
+			})
+		}
+		payload = rows
+	case source == model.SourceGemini:
 		rows := make([]geminiJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, geminiJSONRow{
@@ -508,6 +563,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Requests:         s.Requests,
 				Turns:            s.Turns,
 				Status:           s.Status,
+				AdoptedFrom:      s.AdoptedFrom,
 				IsSubagent:       s.IsSubagent,
 				ParentSessionId:  s.ParentSessionID,
 				TranscriptPath:   s.TranscriptPath,
@@ -526,8 +582,11 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 
 func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 	fmt.Fprintln(w, strings.Repeat("-", 80))
-	if showSource || model.IsAgyFamily(s.Source) || model.IsT3Source(s.Source) {
+	if showSource || model.IsAgyFamily(s.Source) || model.IsHostedSource(s.Source) {
 		fmt.Fprintf(w, "%-17s %s\n", "Source:", s.Source)
+	}
+	if strings.TrimSpace(s.AdoptedFrom) != "" {
+		fmt.Fprintf(w, "%-17s %s\n", "AdoptedFrom:", s.AdoptedFrom)
 	}
 	switch {
 	case model.IsCodexFamily(s.Source):
@@ -602,6 +661,22 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 		if s.ResumeCommand != "" {
 			fmt.Fprintf(w, "%-17s %s\n", "ResumeCommand:", s.ResumeCommand)
 		}
+	case model.IsKimiFamily(s.Source):
+		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
+		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
+		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
+		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
+		if strings.TrimSpace(s.Status) != "" {
+			fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
+		}
+		writeTokenTree(w, s.Tokens)
+		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
+		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
+		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
+		if s.ResumeCommand != "" {
+			fmt.Fprintf(w, "%-17s %s\n", "ResumeCommand:", s.ResumeCommand)
+		}
 	case s.Source == model.SourceGemini:
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
 		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
@@ -652,9 +727,9 @@ type columnDef struct {
 	valueFn    func(s model.Session) string
 }
 
-func hasAnyT3Session(sessions []model.Session) bool {
+func hasAnyHostedSession(sessions []model.Session) bool {
 	for _, s := range sessions {
-		if model.IsT3Source(s.Source) {
+		if model.IsHostedSource(s.Source) {
 			return true
 		}
 	}
@@ -743,10 +818,10 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		})
 	}
 
-	switch opts.Source {
-	case model.SourceCodex, model.SourceT3Codex:
+	switch {
+	case model.IsCodexFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source == model.SourceT3Codex || hasAnyT3Session(sessions) {
+		if opts.Source != model.SourceCodex || hasAnyHostedSession(sessions) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols,
@@ -761,9 +836,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
-	case model.SourceClaude, model.SourceT3Claude:
+	case model.IsClaudeFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source == model.SourceT3Claude || hasAnyT3Session(sessions) {
+		if opts.Source != model.SourceClaude || hasAnyHostedSession(sessions) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols,
@@ -777,7 +852,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
-	case model.SourceWorkBuddy:
+	case opts.Source == model.SourceWorkBuddy:
 		cols := []columnDef{
 			{header: "Type", fixedWidth: 5, mode: "end", valueFn: func(s model.Session) string { return s.Type }},
 			sidCol,
@@ -808,7 +883,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
-	case model.SourceAgy, model.SourceAntigravity, model.SourceT3Agy:
+	case model.IsAgyFamily(opts.Source):
 		cols := []columnDef{
 			sourceCol,
 			sidCol,
@@ -821,9 +896,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
-	case model.SourceCodeBuddy, model.SourceT3CB:
+	case model.IsCodeBuddyFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source == model.SourceT3CB || hasAnyT3Session(sessions) {
+		if opts.Source != model.SourceCodeBuddy || hasAnyHostedSession(sessions) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols,
@@ -853,7 +928,23 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
-	case model.SourceGemini:
+	case model.IsKimiFamily(opts.Source):
+		var cols []columnDef
+		if opts.Source != model.SourceKimi || hasAnyHostedSession(sessions) {
+			cols = append(cols, sourceCol)
+		}
+		cols = append(cols,
+			sidCol,
+			timeFullCol,
+			titleCol,
+			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
+		)
+		cols = appendStatus(cols, 0, 10)
+		cols = append(cols, tokensCol)
+		cols = appendTurnReq(cols)
+		cols = append(cols, wsCol)
+		return cols
+	case opts.Source == model.SourceGemini:
 		cols := []columnDef{
 			sidCol,
 			timeFullCol,
@@ -949,7 +1040,7 @@ func RenderTable(w io.Writer, opts *Options, sessions []model.Session, searchSco
 
 	titleMax, titleMin, titleRatio := 32, 18, 0.35
 	wsAdj := 0
-	if opts.Source == model.SourceClaude {
+	if model.IsClaudeFamily(opts.Source) {
 		titleMax, titleMin, titleRatio = 40, 20, 0.45
 		wsAdj = 2
 	}

@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-03
+
+### Added（新增）
+
+- Orca 桌面端托管会话识别，区分为 `or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim`：
+  - `asq orca`（简写 `asq or`）汇总查询 Orca 下全部会话，`asq all` 同步纳入；
+  - 同步 Orca 界面标题与运行 `Status`，并保留子智能体归属、过滤未启动空页签。
+- Kimi Code CLI 会话查询，支持 `asq kimi` 统计 6 桶 Token，并在详情提供 `kimi -S` 恢复命令。
+
+### Changed（变更）
+
+- 将托管来源 `Source` 统一规整为 `<2字母宿主>-<3字母CLI>` 简称（`t3-cld`、`t3-cdx`、`t3-cdb` 等）；外部脚本读取 `-AsJson` 结果时需同步改用新简称，命令输入继续兼容 `t3-claude` / `t3-codex` / `t3-cb` / `orca-*` 旧写法。
+- 将被宿主接管的历史会话调整为按最新接管宿主归属（如 `or-cld`），并在详情及 `-AsJson` 的 `AdoptedFrom` 字段标注接管前身。
+
 ## [2.1.2] - 2026-12-03
 
 ### Added（新增）

@@ -9,36 +9,59 @@ const (
 	SourceCodex       = "codex"
 	SourceClaude      = "claude"
 	SourceWorkBuddy   = "workbuddy"
-	SourceAgy         = "agy"         // query selector: antigravity + t3-agy
+	SourceAgy         = "agy"         // query selector: antigravity + t3-agy + or-agy
 	SourceAntigravity = "antigravity" // native Antigravity CLI
-	SourceT3          = "t3"          // query selector: all T3-managed sessions
-	SourceT3Agy       = "t3-agy"      // T3 Code -> Antigravity
-	SourceT3Claude    = "t3-claude"   // T3 Code -> Claude Code
-	SourceT3Codex     = "t3-codex"    // T3 Code -> Codex
 	SourceCodeBuddy   = "codebuddy"   // native CodeBuddy CLI (and family query selector)
-	SourceT3CB        = "t3-cb"       // T3 Code -> CodeBuddy
+	SourceKimi        = "kimi"        // native Kimi Code CLI (and family query selector)
 	SourceGemini      = "gemini"
-	SourceAll         = "all"
+
+	SourceT3       = "t3"     // query selector: all T3-managed sessions
+	SourceT3Agy    = "t3-agy" // T3 Code -> Antigravity
+	SourceT3Claude = "t3-cld" // T3 Code -> Claude Code
+	SourceT3Codex  = "t3-cdx" // T3 Code -> Codex
+	SourceT3CB     = "t3-cdb" // T3 Code -> CodeBuddy
+	SourceT3Kimi   = "t3-kim" // T3 Code -> Kimi Code (reserved)
+
+	SourceOrca       = "orca"   // query selector: all Orca-managed sessions
+	SourceOrcaAgy    = "or-agy" // Orca -> Antigravity
+	SourceOrcaClaude = "or-cld" // Orca -> Claude Code
+	SourceOrcaCodex  = "or-cdx" // Orca -> Codex
+	SourceOrcaCB     = "or-cdb" // Orca -> CodeBuddy
+	SourceOrcaKimi   = "or-kim" // Orca -> Kimi Code
+
+	SourceAll = "all"
 )
 
 func IsAgyFamily(src string) bool {
-	return src == SourceAgy || src == SourceAntigravity || src == SourceT3Agy
+	return src == SourceAgy || src == SourceAntigravity || src == SourceT3Agy || src == SourceOrcaAgy
 }
 
 func IsClaudeFamily(src string) bool {
-	return src == SourceClaude || src == SourceT3Claude
+	return src == SourceClaude || src == SourceT3Claude || src == SourceOrcaClaude
 }
 
 func IsCodexFamily(src string) bool {
-	return src == SourceCodex || src == SourceT3Codex
+	return src == SourceCodex || src == SourceT3Codex || src == SourceOrcaCodex
 }
 
 func IsCodeBuddyFamily(src string) bool {
-	return src == SourceCodeBuddy || src == SourceT3CB
+	return src == SourceCodeBuddy || src == SourceT3CB || src == SourceOrcaCB
+}
+
+func IsKimiFamily(src string) bool {
+	return src == SourceKimi || src == SourceT3Kimi || src == SourceOrcaKimi
 }
 
 func IsT3Source(src string) bool {
 	return strings.HasPrefix(src, "t3-")
+}
+
+func IsOrcaSource(src string) bool {
+	return strings.HasPrefix(src, "or-")
+}
+
+func IsHostedSource(src string) bool {
+	return IsT3Source(src) || IsOrcaSource(src)
 }
 
 // TokenBreakdown stores the 6-field identity token accounting:
@@ -75,6 +98,9 @@ type Session struct {
 	Turns           int64          `json:"turns"`
 	TranscriptPath  string         `json:"transcriptPath"`
 	ResumeCommand   string         `json:"resumeCommand"`
+
+	// Host-adoption metadata (non-empty when a native session was later adopted by a host like Orca)
+	AdoptedFrom string `json:"adoptedFrom,omitempty"`
 
 	// Source-specific fields (also serialized cleanly into extra_json in SQLite cache)
 	Lane           string `json:"lane,omitempty"`           // Codex: Codex | OMX
@@ -145,6 +171,13 @@ func FormatListSessionID(id string, full bool) string {
 			rest = rest[:6]
 		}
 		return "ag-" + rest
+	}
+	if len(id) > 8 && strings.EqualFold(id[:8], "session_") {
+		rest := id[8:]
+		if len(rest) > 8 {
+			rest = rest[:8]
+		}
+		return rest
 	}
 	return id[:8]
 }

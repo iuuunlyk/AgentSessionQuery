@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
@@ -600,8 +601,9 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		scanRoot = rootPath
 	}
 
-	// Load T3 Code statev2.sqlite metadata dynamically (isolated when -RootPath is set)
+	// Load T3 Code & Orca metadata dynamically (isolated when -RootPath is set)
 	t3Idx := t3meta.Load(opts.RootPath == "", rootPath)
+	orcaIdx := orcameta.Load(opts.RootPath == "", rootPath)
 
 	var existingCache map[string]index.CachedEntry
 	if opts.Cache != nil && !opts.NoCache {
@@ -680,16 +682,20 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		}
 
 		title, hasTitle := resolveTitle(parsed, isSubagent, baseName)
-		src := model.SourceCodeBuddy
-		if t3Info, ok := t3Idx.Lookup("codebuddy", sid); ok {
-			src = model.SourceT3CB
-			if !isSubagent && t3Info.Title != "" {
-				title = t3Info.Title
+		hm := adapter.ResolveHostedMeta(
+			"codebuddy", sid, parentID, isSubagent,
+			model.SourceCodeBuddy, model.SourceT3CB, model.SourceOrcaCB,
+			t3Idx, orcaIdx,
+		)
+		src := hm.Source
+		status := parsed.Status
+		if !isSubagent {
+			if hm.Title != "" {
+				title = hm.Title
 				hasTitle = true
 			}
-		} else if isSubagent && parentID != "" {
-			if _, ok := t3Idx.Lookup("codebuddy", parentID); ok {
-				src = model.SourceT3CB
+			if hm.Status == "running" || (status == "" && hm.Status != "") {
+				status = hm.Status
 			}
 		}
 
@@ -722,7 +728,8 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			LastActivity:    lastActivity,
 			Model:           parsed.Model,
 			HasModel:        parsed.Model != "",
-			Status:          parsed.Status,
+			Status:          status,
+			AdoptedFrom:     hm.AdoptedFrom,
 			Tokens:          parsed.Tokens,
 			TokenSource:     "transcript",
 			Credits:         creditsPtr,

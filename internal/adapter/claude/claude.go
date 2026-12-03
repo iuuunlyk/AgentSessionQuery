@@ -11,6 +11,7 @@ import (
 
 	"github.com/iuuunlyk/AgentSessionQuery/configs"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
@@ -319,6 +320,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 
 	routingName := configuredRoutingModel()
 	t3Idx := t3meta.Load(opts.RootPath == "", rootPath)
+	orcaIdx := orcameta.Load(opts.RootPath == "", rootPath)
 
 	var existingCache map[string]index.CachedEntry
 	if opts.Cache != nil && !opts.NoCache {
@@ -414,22 +416,20 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			lastActivity = time.UnixMilli(parsed.LastActivityMS).Local()
 		}
 
-		src := model.SourceClaude
+		hm := adapter.ResolveHostedMeta(
+			"claude", baseName, parentID, isAgent,
+			model.SourceClaude, model.SourceT3Claude, model.SourceOrcaClaude,
+			t3Idx, orcaIdx,
+		)
+		src := hm.Source
 		status := ""
-		if info, ok := t3Idx.Lookup("claudeAgent", baseName); ok {
-			src = model.SourceT3Claude
-			if !isAgent {
-				if info.Title != "" {
-					title = info.Title
-					hasTitle = true
-				}
-				if info.Status != "" {
-					status = info.Status
-				}
+		if !isAgent {
+			if hm.Title != "" {
+				title = hm.Title
+				hasTitle = true
 			}
-		} else if isAgent && parentID != "" {
-			if _, ok := t3Idx.Lookup("claudeAgent", parentID); ok {
-				src = model.SourceT3Claude
+			if hm.Status != "" {
+				status = hm.Status
 			}
 		}
 
@@ -452,6 +452,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			Model:           canonicalMod,
 			HasModel:        canonicalMod != "",
 			Status:          status,
+			AdoptedFrom:     hm.AdoptedFrom,
 			Tokens:          parsed.Tokens,
 			TokenSource:     "transcript",
 			Requests:        parsed.Requests,

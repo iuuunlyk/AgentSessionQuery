@@ -40,6 +40,8 @@ func canonicalProvider(raw string) string {
 		return "codex"
 	case "codebuddy", "codebuddyagent", "codebuddy-agent", "codebuddy_agent", "codebuddy-code", "codebuddy_code":
 		return "codebuddy"
+	case "kimi", "kimi-code", "kimi_code", "kimicode":
+		return "kimi"
 	default:
 		if strings.Contains(low, "codebuddy") {
 			return "codebuddy"

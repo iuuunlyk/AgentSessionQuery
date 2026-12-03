@@ -16,7 +16,7 @@ import (
 )
 
 // CacheSchemaVersion bumps whenever parser or index schema changes to auto-invalidate stale cache.
-const CacheSchemaVersion = 2
+const CacheSchemaVersion = 3
 
 // FileFingerprint uniquely tracks whether a source file changed on disk.
 type FileFingerprint struct {

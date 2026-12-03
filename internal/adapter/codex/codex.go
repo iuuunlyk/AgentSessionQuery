@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
@@ -421,6 +422,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 
 	indexMap := loadSessionIndex(rootPath)
 	t3Idx := t3meta.Load(opts.RootPath == "", rootPath)
+	orcaIdx := orcameta.Load(opts.RootPath == "", rootPath)
 	sessionsDir := filepath.Join(rootPath, "sessions")
 	if _, err := os.Stat(sessionsDir); err != nil {
 		return adapter.CollectResult{Health: health}, nil
@@ -495,17 +497,19 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			}
 		}
 
-		src := model.SourceCodex
+		hm := adapter.ResolveHostedMeta(
+			"codex", sessionID, "", false,
+			model.SourceCodex, model.SourceT3Codex, model.SourceOrcaCodex,
+			t3Idx, orcaIdx,
+		)
+		src := hm.Source
 		status := ""
-		if info, ok := t3Idx.Lookup("codex", sessionID); ok {
-			src = model.SourceT3Codex
-			if info.Title != "" {
-				title = info.Title
-				hasTitle = true
-			}
-			if info.Status != "" {
-				status = info.Status
-			}
+		if hm.Title != "" {
+			title = hm.Title
+			hasTitle = true
+		}
+		if hm.Status != "" {
+			status = hm.Status
 		}
 
 		rawRecords = append(rawRecords, model.Session{
@@ -521,6 +525,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			Model:          parsed.Model,
 			HasModel:       parsed.HasModel,
 			Status:         status,
+			AdoptedFrom:    hm.AdoptedFrom,
 			Tokens:         parsed.Tokens,
 			TokenSource:    "transcript",
 			Requests:       parsed.Requests,

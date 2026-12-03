@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const AppVersion = "v2.1.2"
+const AppVersion = "v2.2.0"
 
 type Options struct {
 	Subcommand string // "" | "cache"
@@ -64,8 +64,38 @@ type paramSpec struct {
 	example     string
 }
 
+var canonicalSources = []string{
+	"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "kimi", "gemini",
+	"t3", "t3-cld", "t3-cdx", "t3-cdb", "t3-agy", "t3-kim",
+	"orca", "or-cld", "or-cdx", "or-cdb", "or-agy", "or-kim",
+	"all",
+}
+
+var sourceAliases = map[string]string{
+	"t3-claude":        "t3-cld",
+	"t3-codex":         "t3-cdx",
+	"t3-cb":            "t3-cdb",
+	"t3-codebuddy":     "t3-cdb",
+	"t3-antigravity":   "t3-agy",
+	"t3-kimi":          "t3-kim",
+	"or":               "orca",
+	"orca-claude":      "or-cld",
+	"or-claude":        "or-cld",
+	"orca-codex":       "or-cdx",
+	"or-codex":         "or-cdx",
+	"orca-codebuddy":   "or-cdb",
+	"orca-cb":          "or-cdb",
+	"or-codebuddy":     "or-cdb",
+	"or-cb":            "or-cdb",
+	"orca-antigravity": "or-agy",
+	"orca-agy":         "or-agy",
+	"or-antigravity":   "or-agy",
+	"orca-kimi":        "or-kim",
+	"or-kimi":          "or-kim",
+}
+
 var paramTable = []paramSpec{
-	{name: "Source", position: 0, validValues: []string{"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "t3", "t3-agy", "t3-claude", "t3-codex", "t3-cb", "gemini", "all"}},
+	{name: "Source", position: 0, validValues: canonicalSources},
 	{name: "Limit", aliases: []string{"n"}, position: 1, example: "例如 -n 20"},
 	{name: "RootPath", position: -1, example: `例如 -RootPath D:\sessions`},
 	{name: "DbPath", position: -1, example: `例如 -DbPath C:\Users\me\.workbuddy\workbuddy.db`},
@@ -265,6 +295,18 @@ func findValidCI(valid []string, val string) (string, bool) {
 	return "", false
 }
 
+func validateSpecValue(spec *paramSpec, val string) (string, bool) {
+	if canon, ok := findValidCI(spec.validValues, val); ok {
+		return canon, true
+	}
+	if spec.name == "Source" {
+		if mapped, ok := sourceAliases[strings.ToLower(strings.TrimSpace(val))]; ok {
+			return mapped, true
+		}
+	}
+	return "", false
+}
+
 // ParseArgs parses CLI arguments with v1.7.5-compatible Chinese guardrails.
 func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 	cwd, _ := os.Getwd()
@@ -345,7 +387,7 @@ func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 			if posIdx < len(posSlots) {
 				slot := posSlots[posIdx]
 				if len(slot.validValues) > 0 {
-					canon, ok := findValidCI(slot.validValues, tok)
+					canon, ok := validateSpecValue(slot, tok)
 					if !ok {
 						return nil, argErr("%s 只能是：%s", slot.name, strings.Join(slot.validValues, " / "))
 					}
@@ -431,7 +473,7 @@ func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 		}
 
 		if len(spec.validValues) > 0 {
-			canon, ok := findValidCI(spec.validValues, val)
+			canon, ok := validateSpecValue(spec, val)
 			if !ok {
 				return nil, argErr("%s 只能填：%s", tok, strings.Join(spec.validValues, " / "))
 			}
@@ -477,7 +519,7 @@ func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 	opts.AsJson = named["AsJson"] == "true"
 
 	if opts.Source == "" {
-		return nil, argErr("请指定查询来源：codex / claude / workbuddy / codebuddy / agy / antigravity / t3 / t3-agy / t3-claude / t3-codex / t3-cb / gemini / all（例如 asq t3 -g 或 asq codebuddy -g）")
+		return nil, argErr("请指定查询来源：%s（例如 asq t3 -g、asq orca -g 或 asq kimi -g）", strings.Join(canonicalSources, " / "))
 	}
 
 	// Validate Limit (match v1.7.5 friendly error when a stray word lands in Limit slot)
@@ -549,26 +591,35 @@ func parseWithinDays(raw string, now time.Time) (*time.Time, *time.Time, error) 
 }
 
 func HelpText() string {
-	return fmt.Sprintf(`asq (%s) - 本机 Codex / Claude / WorkBuddy / CodeBuddy / Antigravity / T3 Code / Gemini 历史会话统一查询命令
+	return fmt.Sprintf(`asq (%s) - 本机 Codex / Claude / WorkBuddy / CodeBuddy / Antigravity / Kimi / T3 Code / Orca / Gemini 历史会话统一查询命令
 
 用法:
-  asq <codex|claude|workbuddy|codebuddy|agy|antigravity|t3|t3-agy|t3-claude|t3-codex|t3-cb|gemini|all> [条数] [选项]
+  asq <来源> [条数] [选项]
   asq cache <status|rebuild>
 
-来源:
-  codex        查询本机 Codex 会话（含原生 codex 与 T3 下的 t3-codex）
-  claude       查询本机 Claude Code 会话（含原生 claude 与 T3 下的 t3-claude）
+原生与家族来源:
+  codex        查询本机 Codex 会话（含原生 codex、t3-cdx 与 or-cdx）
+  claude       查询本机 Claude Code 会话（含原生 claude、t3-cld 与 or-cld）
   workbuddy    查询本机 WorkBuddy 会话（~/.workbuddy/workbuddy.db，只读）
-  codebuddy    查询本机 CodeBuddy 会话（含原生 codebuddy 与 T3 下的 t3-cb）
-  agy          查询本机全部 Antigravity 会话（原生 antigravity + T3 下的 t3-agy）
+  codebuddy    查询本机 CodeBuddy 会话（含原生 codebuddy、t3-cdb 与 or-cdb）
+  agy          查询本机全部 Antigravity 会话（原生 antigravity、t3-agy 与 or-agy）
   antigravity  仅查询原生独立 Antigravity CLI 会话（~/.gemini/antigravity-cli）
-  t3           查询 T3 Code 下全部会话（t3-agy + t3-claude + t3-codex + t3-cb）
-  t3-agy       仅查询 T3 Code 下的 Antigravity 会话
-  t3-claude    仅查询 T3 Code 下的 Claude Code 会话
-  t3-codex     仅查询 T3 Code 下的 Codex 会话
-  t3-cb        仅查询 T3 Code 下的 CodeBuddy 会话
+  kimi         查询本机 Kimi Code 会话（含原生 kimi、t3-kim 与 or-kim）
   gemini       查询本机 Google Gemini CLI 会话（~/.gemini/tmp）
   all          跨客户端联合查询全部已安装数据源
+
+宿主与 3 字母细分来源（兼容 t3-claude / t3-codex / t3-cb / orca-* 旧别名）:
+  t3           T3 Code 下全部会话（t3-cld / t3-cdx / t3-cdb / t3-agy / t3-kim）
+  t3-cld       仅 T3 Code 下的 Claude Code 会话
+  t3-cdx       仅 T3 Code 下的 Codex 会话
+  t3-cdb       仅 T3 Code 下的 CodeBuddy 会话
+  t3-agy       仅 T3 Code 下的 Antigravity 会话
+  orca, or     Orca 下全部会话（or-cld / or-cdx / or-cdb / or-agy / or-kim）
+  or-cld       仅 Orca 下的 Claude Code 会话
+  or-cdx       仅 Orca 下的 Codex 会话
+  or-cdb       仅 Orca 下的 CodeBuddy 会话
+  or-agy       仅 Orca 下的 Antigravity 会话
+  or-kim       仅 Orca 下的 Kimi Code 会话
 
 常用选项:
   -n, -Limit <N>             输出条数（默认 20；屏幕视图上限 200，-AsJson 导出无上限）
@@ -591,8 +642,8 @@ func HelpText() string {
 可选列表列开关:
   -Turns                     列表显示轮次数列 Turns（全来源支持，默认隐藏）
   -Requests                  列表显示请求数列 Requests（全来源支持，默认隐藏）
-  -Credits                   列表显示显示积分列 Credits（WorkBuddy / CodeBuddy / t3 / all，默认隐藏）
-  -ActualCredits             列表显示实际积分列 ACredits（WorkBuddy / CodeBuddy / t3 / all，默认隐藏）
+  -Credits                   列表显示显示积分列 Credits（WorkBuddy / CodeBuddy / t3 / orca / all，默认隐藏）
+  -ActualCredits             列表显示实际积分列 ACredits（WorkBuddy / CodeBuddy / t3 / orca / all，默认隐藏）
   -HideStatus                列表隐藏 Status 列（全来源支持，默认显示）
   -Tokens                    WorkBuddy 列表显示 Tokens 列（其余来源默认已显示）
 
@@ -601,18 +652,17 @@ WorkBuddy 专属选项:
   -DbPath <路径>             指定 workbuddy.db 路径
 
 数据源路径覆盖:
-  -RootPath <路径>           指定 Codex / Claude / CodeBuddy 数据根目录
+  -RootPath <路径>           指定单一数据根目录（测试隔离模式下同样限定元数据搜索范围）
 
 示例:
-  asq codex -g                       全局最近 20 条 Codex 会话（含 t3-codex）
-  asq claude -g -d today             今日活动的 Claude 会话（含 t3-claude）
-  asq codebuddy -g                   全部 CodeBuddy 会话（codebuddy + t3-cb）
-  asq agy -g                         全部 Antigravity 会话（antigravity + t3-agy）
-  asq antigravity -g                 仅原生独立 CLI 的 Antigravity 会话
-  asq t3 -g                          T3 Code 下全部会话（t3-agy + t3-claude + t3-codex + t3-cb）
-  asq t3-agy -g                      仅 T3 Code 下的 Antigravity 会话
-  asq t3-claude -g                   仅 T3 Code 下的 Claude Code 会话
-  asq t3-cb -g                       仅 T3 Code 下的 CodeBuddy 会话
+  asq codex -g                       全局最近 20 条 Codex 会话（含 t3-cdx / or-cdx）
+  asq claude -g -d today             今日活动的 Claude 会话（含 t3-cld / or-cld）
+  asq codebuddy -g                   全部 CodeBuddy 会话（codebuddy + t3-cdb + or-cdb）
+  asq kimi -g                        全部 Kimi 会话（kimi + or-kim）
+  asq agy -g                         全部 Antigravity 会话（antigravity + t3-agy + or-agy）
+  asq t3 -g                          T3 Code 下全部会话
+  asq orca -g                        Orca 客户端下全部会话（亦可写 asq or -g）
+  asq or-cld -g                      仅 Orca 下的 Claude Code 会话
   asq workbuddy -g -Tokens -Credits  WorkBuddy 列表同时展示 Token 与显示积分
   asq workbuddy -s ag-2046da         用列表缩略号直接查看子智能体详情
   asq all -g -d week -o Tokens       本周全客户端按 Token 降序排行

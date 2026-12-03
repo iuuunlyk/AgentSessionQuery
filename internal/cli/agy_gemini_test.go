@@ -192,7 +192,7 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 	if len(clRows) != 2 {
 		t.Fatalf("expected 2 claude sessions (Plan A), got %d", len(clRows))
 	}
-	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3-claude", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Source"])
+	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3-cld", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Source"])
 	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Title", "T3里的Claude标题", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Title"])
 	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Status", "completed", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Status"])
 	assertFieldEqual(t, "claude", "cccccccc-3333-3333-3333-333333333333", "Source", "claude", clRows["cccccccc-3333-3333-3333-333333333333"]["Source"])
@@ -207,8 +207,8 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("claude table exit=%d stderr=%s", code, errBuf.String())
 	}
-	if !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "t3-claude") || !strings.Contains(out.String(), "Status") || !strings.Contains(out.String(), "completed") {
-		t.Errorf("expected Source and Status columns with t3-claude completed in claude table, got:\n%s", out.String())
+	if !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "t3-cld") || !strings.Contains(out.String(), "Status") || !strings.Contains(out.String(), "completed") {
+		t.Errorf("expected Source and Status columns with t3-cld completed in claude table, got:\n%s", out.String())
 	}
 	out.Reset()
 	errBuf.Reset()
@@ -220,19 +220,21 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 		t.Errorf("expected -HideStatus to hide Status column in claude table, got:\n%s", out.String())
 	}
 
-	// asq t3-claude returns ONLY the t3-claude session
-	out.Reset()
-	errBuf.Reset()
-	code = Run([]string{"t3-claude", "-RootPath", claudeRoot, "-Global", "-AsJson", "-CachePath", cachePath}, &out, &errBuf)
-	if code != 0 {
-		t.Fatalf("t3-claude exit=%d stderr=%s", code, errBuf.String())
+	// asq t3-cld (and legacy alias t3-claude) returns ONLY the t3-cld session
+	for _, selector := range []string{"t3-cld", "t3-claude"} {
+		out.Reset()
+		errBuf.Reset()
+		code = Run([]string{selector, "-RootPath", claudeRoot, "-Global", "-AsJson", "-CachePath", cachePath}, &out, &errBuf)
+		if code != 0 {
+			t.Fatalf("%s exit=%d stderr=%s", selector, code, errBuf.String())
+		}
+		t3ClRows := parseJSONArrayOrObject(t, out.Bytes())
+		if len(t3ClRows) != 1 {
+			t.Fatalf("expected 1 %s session, got %d", selector, len(t3ClRows))
+		}
+		assertFieldEqual(t, selector, "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3-cld", t3ClRows[0]["Source"])
+		assertFieldEqual(t, selector, "aaaaaaaa-1111-1111-1111-111111111111", "Status", "completed", t3ClRows[0]["Status"])
 	}
-	t3ClRows := parseJSONArrayOrObject(t, out.Bytes())
-	if len(t3ClRows) != 1 {
-		t.Fatalf("expected 1 t3-claude session, got %d", len(t3ClRows))
-	}
-	assertFieldEqual(t, "t3-claude", "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3-claude", t3ClRows[0]["Source"])
-	assertFieldEqual(t, "t3-claude", "aaaaaaaa-1111-1111-1111-111111111111", "Status", "completed", t3ClRows[0]["Status"])
 
 	// Seed Codex root with 1 T3 session + 1 native CLI session
 	codexRoot := filepath.Join(base, "codex-data")
@@ -248,19 +250,21 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 		t.Fatalf("write native codex: %v", err)
 	}
 
-	out.Reset()
-	errBuf.Reset()
-	code = Run([]string{"t3-codex", "-RootPath", codexRoot, "-Global", "-AsJson", "-CachePath", cachePath}, &out, &errBuf)
-	if code != 0 {
-		t.Fatalf("t3-codex exit=%d stderr=%s", code, errBuf.String())
+	for _, selector := range []string{"t3-cdx", "t3-codex"} {
+		out.Reset()
+		errBuf.Reset()
+		code = Run([]string{selector, "-RootPath", codexRoot, "-Global", "-AsJson", "-CachePath", cachePath}, &out, &errBuf)
+		if code != 0 {
+			t.Fatalf("%s exit=%d stderr=%s", selector, code, errBuf.String())
+		}
+		t3CxRows := parseJSONArrayOrObject(t, out.Bytes())
+		if len(t3CxRows) != 1 {
+			t.Fatalf("expected 1 %s session, got %d", selector, len(t3CxRows))
+		}
+		assertFieldEqual(t, selector, "bbbbbbbb-2222-2222-2222-222222222222", "Source", "t3-cdx", t3CxRows[0]["Source"])
+		assertFieldEqual(t, selector, "bbbbbbbb-2222-2222-2222-222222222222", "Title", "T3里的Codex标题", t3CxRows[0]["Title"])
+		assertFieldEqual(t, selector, "bbbbbbbb-2222-2222-2222-222222222222", "Status", "running", t3CxRows[0]["Status"])
 	}
-	t3CxRows := parseJSONArrayOrObject(t, out.Bytes())
-	if len(t3CxRows) != 1 {
-		t.Fatalf("expected 1 t3-codex session, got %d", len(t3CxRows))
-	}
-	assertFieldEqual(t, "t3-codex", "bbbbbbbb-2222-2222-2222-222222222222", "Source", "t3-codex", t3CxRows[0]["Source"])
-	assertFieldEqual(t, "t3-codex", "bbbbbbbb-2222-2222-2222-222222222222", "Title", "T3里的Codex标题", t3CxRows[0]["Title"])
-	assertFieldEqual(t, "t3-codex", "bbbbbbbb-2222-2222-2222-222222222222", "Status", "running", t3CxRows[0]["Status"])
 }
 
 func TestGeminiCLIAdapterAndTokenMath(t *testing.T) {

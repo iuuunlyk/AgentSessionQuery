@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
@@ -21,12 +22,13 @@ import (
 )
 
 type Adapter struct {
-	mode string // "" (both) | model.SourceAntigravity | model.SourceT3Agy
+	mode string // "" (all) | model.SourceAntigravity | model.SourceT3Agy | model.SourceOrcaAgy
 }
 
 func New() *Adapter           { return &Adapter{} }
 func NewNativeOnly() *Adapter { return &Adapter{mode: model.SourceAntigravity} }
 func NewT3Only() *Adapter     { return &Adapter{mode: model.SourceT3Agy} }
+func NewOrcaOnly() *Adapter   { return &Adapter{mode: model.SourceOrcaAgy} }
 
 func (a *Adapter) Name() string {
 	if a.mode != "" {
@@ -41,6 +43,8 @@ func (a *Adapter) Label() string {
 		return "Antigravity"
 	case model.SourceT3Agy:
 		return "T3 Code (Antigravity)"
+	case model.SourceOrcaAgy:
+		return "Orca (Antigravity)"
 	default:
 		return "Antigravity (agy)"
 	}
@@ -78,7 +82,7 @@ func discoverRoots(rootOverride, mode string) []agyRootSpec {
 	}
 	var roots []agyRootSpec
 
-	if mode == "" || mode == model.SourceAntigravity {
+	if mode == "" || mode == model.SourceAntigravity || mode == model.SourceOrcaAgy {
 		cliRoot := filepath.Join(home, ".gemini", "antigravity-cli")
 		if fi, err := os.Stat(cliRoot); err == nil && fi.IsDir() {
 			roots = append(roots, agyRootSpec{rootDir: cliRoot, source: model.SourceAntigravity})
@@ -332,7 +336,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			cliDir := filepath.Join(home, ".gemini", "antigravity-cli")
 			t3Dir := filepath.Join(home, ".t3", "userdata", "providers", "antigravity")
 			switch a.mode {
-			case model.SourceAntigravity:
+			case model.SourceAntigravity, model.SourceOrcaAgy:
 				defaultDir = cliDir
 			case model.SourceT3Agy:
 				defaultDir = t3Dir
@@ -422,6 +426,10 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		if root.source == model.SourceT3Agy {
 			t3Idx = t3meta.Load(opts.RootPath == "", root.rootDir)
 		}
+		var orcaIdx *orcameta.Index
+		if root.source == model.SourceAntigravity {
+			orcaIdx = orcameta.Load(opts.RootPath == "", root.rootDir)
+		}
 
 		for _, s := range summaries {
 			inDB[s.conversationID] = struct{}{}
@@ -438,17 +446,38 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			} else if strings.EqualFold(s.appDataDir, "antigravity-cli") {
 				src = model.SourceAntigravity
 			}
-			if a.mode != "" && src != a.mode {
-				continue
-			}
 
 			wsPath := decodeWorkspaceURIs(s.workspaceURIs)
 			title := ""
+			status := normalizeStatus(s.status)
+			adoptedFrom := ""
+
 			if src == model.SourceT3Agy && t3Idx != nil {
 				if tTitle := t3Idx.LookupTitle("antigravity", s.conversationID); tTitle != "" {
 					title = tTitle
 				}
+			} else if src == model.SourceAntigravity && orcaIdx != nil {
+				hm := adapter.ResolveHostedMeta(
+					"antigravity", s.conversationID, s.parentID, s.parentID != "",
+					model.SourceAntigravity, model.SourceT3Agy, model.SourceOrcaAgy,
+					nil, orcaIdx,
+				)
+				if hm.Matched {
+					src = hm.Source
+					adoptedFrom = hm.AdoptedFrom
+					if hm.Title != "" {
+						title = hm.Title
+					}
+					if hm.Status == "running" || (status == "" && hm.Status != "") {
+						status = hm.Status
+					}
+				}
 			}
+
+			if a.mode != "" && src != a.mode {
+				continue
+			}
+
 			if title == "" {
 				title = strings.TrimSpace(s.title)
 			}
@@ -502,7 +531,8 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				LastActivity:    lastAct,
 				Model:           modelName,
 				HasModel:        modelName != "",
-				Status:          normalizeStatus(s.status),
+				Status:          status,
+				AdoptedFrom:     adoptedFrom,
 				Tokens:          tokens,
 				TokenSource:     "transcript",
 				Requests:        reqs,
@@ -519,16 +549,31 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			if _, dup := seenIDs[cid]; dup {
 				continue
 			}
-			if a.mode != "" && root.source != a.mode {
-				continue
-			}
 			tr, normTrPath, fileMod := loadTranscript(cid)
 			if tr == nil || (tr.Tokens.Total == 0 && tr.Turns == 0) {
 				continue
 			}
+			src := root.source
 			title := ""
-			if root.source == model.SourceT3Agy && t3Idx != nil {
+			status := ""
+			adoptedFrom := ""
+			if src == model.SourceT3Agy && t3Idx != nil {
 				title = t3Idx.LookupTitle("antigravity", cid)
+			} else if src == model.SourceAntigravity && orcaIdx != nil {
+				hm := adapter.ResolveHostedMeta(
+					"antigravity", cid, "", false,
+					model.SourceAntigravity, model.SourceT3Agy, model.SourceOrcaAgy,
+					nil, orcaIdx,
+				)
+				if hm.Matched {
+					src = hm.Source
+					adoptedFrom = hm.AdoptedFrom
+					title = hm.Title
+					status = hm.Status
+				}
+			}
+			if a.mode != "" && src != a.mode {
+				continue
 			}
 			if title == "" {
 				title = tr.FirstUser
@@ -542,13 +587,15 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			}
 			seenIDs[cid] = struct{}{}
 			allSessions = append(allSessions, model.Session{
-				Source:         root.source,
+				Source:         src,
 				SessionID:      cid,
 				Title:          title,
 				HasTitle:       true,
 				LastActivity:   lastAct,
 				Model:          tr.Model,
 				HasModel:       tr.Model != "",
+				Status:         status,
+				AdoptedFrom:    adoptedFrom,
 				Tokens:         tr.Tokens,
 				TokenSource:    "transcript",
 				Requests:       tr.Requests,

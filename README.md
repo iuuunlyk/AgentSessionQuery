@@ -1,8 +1,8 @@
 # AgentsSessionQuery（asq）
 
-一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.1.2`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
+一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.2.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
-支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI 与 T3 Code 运行态）、**T3 Code** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
+支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、T3 Code 与 Orca 运行态）、**Kimi Code**、**T3 Code**、**Orca** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
 ---
 
@@ -11,9 +11,10 @@
 - **单文件零运行时依赖**：纯 Go 静态编译的单一 `asq.exe`，内嵌纯 Go SQLite 驱动，复制到任意 Windows 机器即可直接运行，不再依赖 PowerShell 7 或外部 Python。
 - **百毫秒级增量查询**：首次扫描后，在 `~/.asq/cache.db` 按 `(文件路径, 修改时间, 文件大小)` 缓存单遍流式解析结果；日常查询只增量解析有变动的文件，全量跨源检索毫秒级返回。
 - **数据源严格只读**：绝不修改任何 AI 客户端的会话目录、JSONL 日志或 SQLite 数据库（全部以 `?mode=ro` 只读打开）；派生缓存独立存放在 `~/.asq/cache.db`，随时可用 `asq cache rebuild` 重建或直接删除。
-- **全来源覆盖与 T3 归属识别**：
-  - 原生客户端：`codex`、`claude`、`workbuddy`、`codebuddy`、`antigravity`、`gemini`；
-  - T3 Code 运行态：通过只读关联 `~/.t3/userdata/statev2.sqlite` 精准识别 T3 启动的会话归属并同步界面中文标题，以 `t3-agy` / `t3-claude` / `t3-codex` / `t3-cb` 区分来源，支持 `asq t3` 一键汇总 T3 全部会话、`asq all` 联合查询全部数据源。
+- **全来源覆盖与 T3 / Orca 归属识别**：
+  - 原生客户端：`codex`、`claude`、`workbuddy`、`codebuddy`、`antigravity`、`kimi`、`gemini`；
+  - 宿主运行态（统一 `<2字母宿主>-<3字母CLI>` 规范）：通过只读关联 `~/.t3/userdata/statev2.sqlite` 与 `%APPDATA%\orca\agent-session-domain.db`，精准区分 **T3 Code**（`t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim`）与 **Orca**（`or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim`）会话归属并同步界面中文标题；支持 `asq t3`、`asq orca`（或 `asq or`）按宿主汇总、`asq all` 联合查询全部数据源，并对 CLI 旧别名（`t3-claude` / `t3-codex` / `t3-cb` / `orca-*`）保持向后兼容。
+  - 被宿主接管（`adopted`）的历史会话按最新接管宿主归属列表一行（避免重复 SessionId 与 Token 割裂），并在 `-s` / `-c` 详情与 `-AsJson` 中通过 `AdoptedFrom` 保留接管前身记录。
 - **口径精确且一致**：
   - 6 桶 Token 恒等式：`Tokens = InputTokens + OutputTokens + CacheReadTokens + CacheWriteTokens + ReasoningTokens`；
   - Codex 采用对齐 `tokscale` 的 stateful-delta 算法；Claude 按 `(message.id, requestId)` 去重 MAX 合并；WorkBuddy 完整支持显示积分（`Credits`）与实际积分（`ACredits`）双口径、软删除会话与 `agent-*` 子智能体。
@@ -30,7 +31,7 @@
 flowchart LR
     U["用户终端<br/>asq <来源> [选项]"] --> CLI["CLI 入口与参数校验<br/>(cmd/asq + internal/cli)"]
     CLI --> ADP["多源并发只读采集<br/>(internal/adapter/*)"]
-    ADP -->|只读扫描| SRC["本机各客户端数据目录<br/>~/.codex · ~/.claude · ~/.workbuddy · ~/.codebuddy<br/>~/.gemini · ~/.t3/userdata"]
+    ADP -->|只读扫描| SRC["本机各客户端数据目录<br/>~/.codex · ~/.claude · ~/.workbuddy · ~/.codebuddy<br/>~/.kimi-code · ~/.gemini · ~/.t3/userdata · %APPDATA%/orca"]
     ADP <-->|"(path, mtime, size) 指纹比对"| CACHE[("本地派生增量缓存<br/>~/.asq/cache.db (SQLite WAL)")]
     ADP --> Q["统一查询内核 FilterAndSort<br/>(internal/index)"]
     Q --> OUT["输出渲染<br/>表格视图 / -c -s 详情 / -AsJson"]
@@ -50,21 +51,33 @@ flowchart LR
 
 | 命令入口 | 查询范围 | `Source` 显示值 | 读取路径（均只读） |
 | --- | --- | --- | --- |
-| `asq codex` | 全部 Codex 会话（原生 + T3 下 Codex） | `codex` / `t3-codex` | `~/.codex/sessions/**/*.jsonl` + `session_index.jsonl` |
-| `asq claude` | 全部 Claude Code 会话（原生 + T3 下 Claude） | `claude` / `t3-claude` | `~/.claude/projects/**/*.jsonl` |
+| `asq codex` | 全部 Codex 会话（原生 + T3 + Orca） | `codex` / `t3-cdx` / `or-cdx` | `~/.codex/sessions/**/*.jsonl` + `session_index.jsonl` |
+| `asq claude` | 全部 Claude Code 会话（原生 + T3 + Orca） | `claude` / `t3-cld` / `or-cld` | `~/.claude/projects/**/*.jsonl` |
 | `asq workbuddy` | WorkBuddy 会话（空间、任务、子智能体） | `workbuddy` | `~/.workbuddy/workbuddy.db` + `projects/**/*.jsonl` |
-| `asq codebuddy` | 全部 CodeBuddy 会话（原生 CLI + T3 下 CodeBuddy） | `codebuddy` / `t3-cb` | `~/.codebuddy/projects/**/*.jsonl` |
-| `asq agy` | 全部 Antigravity 会话（原生 CLI + T3 下 Antigravity） | `antigravity` / `t3-agy` | `~/.gemini/antigravity-cli` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
-| `asq antigravity` | 仅原生独立 Antigravity CLI 会话 | `antigravity` | `~/.gemini/antigravity-cli` |
-| `asq t3` | **T3 Code 下全部会话**（不限智能体/模型） | `t3-agy` / `t3-claude` / `t3-codex` / `t3-cb` | `~/.t3/userdata/statev2.sqlite` + 对应 provider 目录 |
-| `asq t3-agy` | 仅 T3 Code 下的 Antigravity 会话 | `t3-agy` | `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
-| `asq t3-claude` | 仅 T3 Code 下的 Claude Code 会话 | `t3-claude` | `~/.claude/projects/**/*.jsonl`（按 `statev2.sqlite` 归属筛选） |
-| `asq t3-codex` | 仅 T3 Code 下的 Codex 会话 | `t3-codex` | `~/.codex/sessions/**/*.jsonl`（按 `statev2.sqlite` 归属筛选） |
-| `asq t3-cb` | 仅 T3 Code 下的 CodeBuddy 会话 | `t3-cb` | `~/.codebuddy/projects/**/*.jsonl`（按 `statev2.sqlite` 归属筛选） |
+| `asq codebuddy` | 全部 CodeBuddy 会话（原生 + T3 + Orca） | `codebuddy` / `t3-cdb` / `or-cdb` | `~/.codebuddy/projects/**/*.jsonl` |
+| `asq agy` | 全部 Antigravity 会话（原生 + T3 + Orca） | `antigravity` / `t3-agy` / `or-agy` | `~/.gemini/antigravity-cli` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
+| `asq antigravity` | 仅原生独立 Antigravity CLI 会话 | `antigravity` | `~/.gemini/antigravity-cli`（排除 T3 / Orca 托管会话） |
+| `asq kimi` | 全部 Kimi Code 会话（原生 + T3 + Orca） | `kimi` / `t3-kim` / `or-kim` | `~/.kimi-code/sessions/*/*/state.json` + `agents/*/wire.jsonl` |
 | `asq gemini` | Google Gemini CLI 会话 | `gemini` | `~/.gemini/tmp/*/chats/session-*.json` |
-| `asq all` | 跨客户端联合查询全部已安装数据源 | 上述全部来源名 | 并发扫描全部已安装数据源 |
+| `asq t3` | **T3 Code 下全部会话**（不限智能体/模型） | `t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim` | `~/.t3/userdata/statev2.sqlite` + 对应 provider 目录 |
+| `asq t3-<cli>` | 仅 T3 Code 下指定 CLI（`cld`/`cdx`/`cdb`/`agy`/`kim`） | `t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim` | 对应数据源目录（兼容 `t3-claude` / `t3-codex` / `t3-cb` 旧写法） |
+| `asq orca` / `asq or` | **Orca 下全部会话**（不限智能体/模型） | `or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim` | `%APPDATA%\orca\agent-session-domain.db` + 对应数据源目录 |
+| `asq or-<cli>` | 仅 Orca 下指定 CLI（`cld`/`cdx`/`cdb`/`agy`/`kim`） | `or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim` | 对应数据源目录（兼容 `orca-claude` / `orca-cb` 等别名） |
+| `asq all` | 跨客户端联合查询全部已安装数据源 | 上述全部规范来源名 | 并发扫描全部已安装数据源 |
 
-> 注：`asq claude`、`asq codex` 与 `asq codebuddy` 采用家族视图——当结果中存在对应 T3 会话时，表格首列会自动显示 `Source` 列区分原生与 `t3-*`；若全是原生会话则保持紧凑布局。
+> 注：`asq codex`、`asq claude`、`asq codebuddy` 与 `asq kimi` 采用家族视图——当结果中存在对应 `t3-*` 或 `or-*` 托管会话时，表格首列会自动显示 `Source` 列区分来源；若全是原生会话则保持紧凑布局。
+
+### CLI 来源简写规范表
+
+| CLI 工具 | 原生展示/参数 | 3 字母简写 | T3 Code (`t3-`) | Orca (`or-`) |
+| --- | --- | --- | --- | --- |
+| Claude Code | `claude` | `cld` | `t3-cld` | `or-cld` |
+| OpenAI Codex | `codex` | `cdx` | `t3-cdx` | `or-cdx` |
+| CodeBuddy | `codebuddy` | `cdb` | `t3-cdb` | `or-cdb` |
+| Antigravity | `antigravity` | `agy` | `t3-agy` | `or-agy` |
+| Kimi Code | `kimi` | `kim` | `t3-kim` | `or-kim` |
+| Gemini CLI | `gemini` | `gem` | — | — |
+| WorkBuddy | `workbuddy` | `wkb` | — | — |
 
 ---
 
@@ -128,8 +141,8 @@ if ($userPath -notlike "*$binDir*") {
 4. **重开终端验证生效**：
 
 ```powershell
-Get-Command asq        # CommandType 应为 Application，Version 为 2.1.2.0，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.1.2
+Get-Command asq        # CommandType 应为 Application，Version 为 2.2.0.0，Source 指向 asq.exe
+asq -v                 # 应输出 asq v2.2.0
 ```
 
 ---
@@ -164,8 +177,8 @@ asq -v                 # 应输出 asq v2.1.2
 | --- | --- |
 | `-Turns` | 列表显示轮次数列 `Turns`（全来源支持，默认隐藏） |
 | `-Requests` | 列表显示请求数列 `Requests`（全来源支持，默认隐藏） |
-| `-Credits` | 列表显示显示积分列 `Credits`（`workbuddy` / `codebuddy` / `t3-cb` / `t3` / `all`，默认隐藏） |
-| `-ActualCredits` | 列表显示实际积分列 `ACredits`（`workbuddy` / `codebuddy` / `t3-cb` / `t3` / `all`，默认隐藏，可与 `-Credits` 并排） |
+| `-Credits` | 列表显示显示积分列 `Credits`（`workbuddy` / `codebuddy` / `t3-cdb` / `or-cdb` / `t3` / `orca` / `all`，默认隐藏） |
+| `-ActualCredits` | 列表显示实际积分列 `ACredits`（`workbuddy` / `codebuddy` / `t3-cdb` / `or-cdb` / `t3` / `orca` / `all`，默认隐藏，可与 `-Credits` 并排） |
 | `-HideStatus` | 列表隐藏 `Status` 列（全来源支持，默认显示；原生无状态源显示 `-`） |
 | `-Tokens` | WorkBuddy 列表显示 `Tokens` 列（其余来源默认已显示） |
 
@@ -186,15 +199,16 @@ asq cache rebuild   # 清空并全量重建增量索引缓存
 ### 常用示例
 
 ```powershell
-asq codex -g                                   # 全局最近 20 条 Codex 会话（含 t3-codex）
-asq claude -g -d today                         # 今日活动的 Claude 会话（含 t3-claude）
-asq codebuddy -g                               # 全部 CodeBuddy 会话（codebuddy + t3-cb）
-asq agy -g                                     # 全部 Antigravity 会话（antigravity + t3-agy）
+asq codex -g                                   # 全局最近 20 条 Codex 会话（含 t3-cdx / or-cdx）
+asq claude -g -d today                         # 今日活动的 Claude 会话（含 t3-cld / or-cld）
+asq codebuddy -g                               # 全部 CodeBuddy 会话（codebuddy + t3-cdb + or-cdb）
+asq kimi -g                                    # 全部 Kimi Code 会话（kimi + or-kim）
+asq agy -g                                     # 全部 Antigravity 会话（antigravity + t3-agy + or-agy）
 asq antigravity -g                             # 仅原生独立 CLI 的 Antigravity 会话
-asq t3 -g                                      # T3 Code 下全部会话（t3-agy + t3-claude + t3-codex + t3-cb）
-asq t3-agy -g                                  # 仅 T3 Code 下的 Antigravity 会话
-asq t3-claude -g                               # 仅 T3 Code 下的 Claude Code 会话
-asq t3-cb -g                                   # 仅 T3 Code 下的 CodeBuddy 会话
+asq t3 -g                                      # T3 Code 下全部会话（t3-agy + t3-cld + t3-cdx + t3-cdb）
+asq orca -g                                    # Orca 下全部会话（亦可写 asq or -g）
+asq or-cld -g                                  # 仅 Orca 下的 Claude Code 会话
+asq t3-cld -g                                  # 仅 T3 Code 下的 Claude 会话（兼容 t3-claude）
 asq workbuddy -g -Tokens -Credits -ActualCredits  # WorkBuddy 列表同时展示 Token 与双积分
 asq workbuddy -s ag-2046da                     # 用列表缩略号直查子智能体详情
 asq all -g -d week -o Tokens -MainOnly         # 本周全客户端主会话按 Token 降序排行
@@ -231,12 +245,15 @@ AgentSessionQuery/
 │   ├── model/                # 统一 Session、TokenBreakdown、QuerySpec 与来源常量
 │   ├── adapter/              # 插件化只读数据源适配器层
 │   │   ├── adapter.go        # 统一 Adapter 接口与流式扫描工具
+│   │   ├── hostmeta.go       # 统一 T3 / Orca 宿主归属与接管履历解析器
 │   │   ├── t3meta/           # 共用只读 ~/.t3/userdata/statev2.sqlite（归属与 T3 界面标题）
+│   │   ├── orcameta/         # 共用只读 %APPDATA%\orca\agent-session-domain.db（Orca 归属/状态/标题）
 │   │   ├── codex/            # OpenAI Codex（stateful-delta 6 桶算法 + GBK mojibake 修复）
 │   │   ├── claude/           # Claude Code（(message.id, requestId) 去重 MAX 合并 + 模型别名）
 │   │   ├── workbuddy/        # WorkBuddy（只读 SQLite + transcript 解析 + 显示/实际双积分）
-│   │   ├── codebuddy/        # CodeBuddy CLI（单遍流式解析 + 6 桶 Token + 积分 + T3 t3-cb 归属）
-│   │   ├── agy/              # Antigravity（原生 CLI + T3 Code 运行态，过滤空探测会话）
+│   │   ├── codebuddy/        # CodeBuddy CLI（单遍流式解析 + 6 桶 Token + 积分 + T3/Orca 归属）
+│   │   ├── kimi/             # Kimi Code CLI（~/.kimi-code state.json + wire.jsonl 用量统计）
+│   │   ├── agy/              # Antigravity（原生 CLI / T3 / Orca 运行态，过滤空探测会话）
 │   │   └── gemini/           # Google Gemini CLI（session-*.json + cached 扣除重算）
 │   ├── index/                # ~/.asq/cache.db 增量派生缓存与统一 FilterAndSort 查询管道
 │   └── cli/                  # 参数解析与中文纠错、并发采集、声明式表格/详情/JSON 渲染、Unicode 宽度引擎

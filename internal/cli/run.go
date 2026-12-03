@@ -14,6 +14,7 @@ import (
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/codebuddy"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/codex"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/gemini"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/kimi"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/workbuddy"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
@@ -95,14 +96,44 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		targetAdapters = []adapter.Adapter{codebuddy.New()}
 		sourceFilter = func(s string) bool { return s == model.SourceT3CB }
 		emptyTargetLabel = "T3 Code (CodeBuddy)"
+	case model.SourceT3Kimi:
+		targetAdapters = []adapter.Adapter{kimi.New()}
+		sourceFilter = func(s string) bool { return s == model.SourceT3Kimi }
+		emptyTargetLabel = "T3 Code (Kimi)"
 	case model.SourceT3:
-		targetAdapters = []adapter.Adapter{agy.NewT3Only(), claude.New(), codex.New(), codebuddy.New()}
+		targetAdapters = []adapter.Adapter{agy.NewT3Only(), claude.New(), codex.New(), codebuddy.New(), kimi.New()}
 		sourceFilter = model.IsT3Source
 		emptyTargetLabel = "T3 Code"
+	case model.SourceOrcaAgy:
+		targetAdapters = []adapter.Adapter{agy.NewOrcaOnly()}
+		sourceFilter = func(s string) bool { return s == model.SourceOrcaAgy }
+		emptyTargetLabel = "Orca (Antigravity)"
+	case model.SourceOrcaClaude:
+		targetAdapters = []adapter.Adapter{claude.New()}
+		sourceFilter = func(s string) bool { return s == model.SourceOrcaClaude }
+		emptyTargetLabel = "Orca (Claude)"
+	case model.SourceOrcaCodex:
+		targetAdapters = []adapter.Adapter{codex.New()}
+		sourceFilter = func(s string) bool { return s == model.SourceOrcaCodex }
+		emptyTargetLabel = "Orca (Codex)"
+	case model.SourceOrcaCB:
+		targetAdapters = []adapter.Adapter{codebuddy.New()}
+		sourceFilter = func(s string) bool { return s == model.SourceOrcaCB }
+		emptyTargetLabel = "Orca (CodeBuddy)"
+	case model.SourceOrcaKimi:
+		targetAdapters = []adapter.Adapter{kimi.New()}
+		sourceFilter = func(s string) bool { return s == model.SourceOrcaKimi }
+		emptyTargetLabel = "Orca (Kimi)"
+	case model.SourceOrca:
+		targetAdapters = []adapter.Adapter{agy.NewOrcaOnly(), claude.New(), codex.New(), codebuddy.New(), kimi.New()}
+		sourceFilter = model.IsOrcaSource
+		emptyTargetLabel = "Orca"
+	case model.SourceKimi:
+		targetAdapters = []adapter.Adapter{kimi.New()}
 	case model.SourceGemini:
 		targetAdapters = []adapter.Adapter{gemini.New()}
 	case model.SourceAll:
-		targetAdapters = []adapter.Adapter{codex.New(), claude.New(), workbuddy.New(), codebuddy.New(), agy.New(), gemini.New()}
+		targetAdapters = []adapter.Adapter{codex.New(), claude.New(), workbuddy.New(), codebuddy.New(), agy.New(), kimi.New(), gemini.New()}
 	}
 
 	// Collect concurrently across sources (1 source = direct; multi-source = parallel goroutines)
@@ -239,7 +270,7 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 		for _, s := range qres.Sessions {
-			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3)
+			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca)
 		}
 		fmt.Fprintln(stdout, strings.Repeat("-", 80))
 		writeTokenFallbackWarning(stdout, qres.TokenFallbackWarning)
@@ -312,7 +343,7 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "检索范围: %s\n", searchScope)
 		}
 		for _, s := range qres.Sessions {
-			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3)
+			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca)
 		}
 		fmt.Fprintln(stdout, strings.Repeat("-", 80))
 		writeResultCount(stdout, len(qres.Sessions), qres.MatchedCount)
@@ -348,7 +379,7 @@ func runCacheCommand(opts *Options, stdout, stderr io.Writer) int {
 		}
 		// Rebuild across all 3 default sources immediately
 		t0 := time.Now()
-		adapters := []adapter.Adapter{codex.New(), claude.New(), workbuddy.New(), codebuddy.New(), agy.New(), gemini.New()}
+		adapters := []adapter.Adapter{codex.New(), claude.New(), workbuddy.New(), codebuddy.New(), agy.New(), kimi.New(), gemini.New()}
 		totalFiles := 0
 		for _, adp := range adapters {
 			res, err := adp.Collect(adapter.CollectOptions{Cache: store})
