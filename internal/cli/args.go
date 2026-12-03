@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const AppVersion = "v2.1.1"
+const AppVersion = "v2.1.2"
 
 type Options struct {
 	Subcommand string // "" | "cache"
@@ -593,7 +593,7 @@ func HelpText() string {
   -Requests                  列表显示请求数列 Requests（全来源支持，默认隐藏）
   -Credits                   列表显示显示积分列 Credits（WorkBuddy / CodeBuddy / t3 / all，默认隐藏）
   -ActualCredits             列表显示实际积分列 ACredits（WorkBuddy / CodeBuddy / t3 / all，默认隐藏）
-  -HideStatus                列表隐藏 Status 列（WorkBuddy / Antigravity 默认显示时生效）
+  -HideStatus                列表隐藏 Status 列（全来源支持，默认显示）
   -Tokens                    WorkBuddy 列表显示 Tokens 列（其余来源默认已显示）
 
 WorkBuddy 专属选项:

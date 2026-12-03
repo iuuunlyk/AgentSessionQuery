@@ -361,7 +361,7 @@ func TestOptionalColumnsAcrossAllSources(t *testing.T) {
 		return strings.Join(names, ",")
 	}
 
-	for _, src := range []string{
+	allSources := []string{
 		model.SourceT3, model.SourceAll,
 		model.SourceCodex, model.SourceT3Codex,
 		model.SourceClaude, model.SourceT3Claude,
@@ -369,16 +369,30 @@ func TestOptionalColumnsAcrossAllSources(t *testing.T) {
 		model.SourceCodeBuddy, model.SourceT3CB,
 		model.SourceAgy, model.SourceAntigravity, model.SourceT3Agy,
 		model.SourceGemini,
-	} {
+	}
+	for _, src := range allSources {
 		h := headersOf(&Options{Source: src, Turns: true, Requests: true})
 		if !strings.Contains(h, "Turns") || !strings.Contains(h, "Requests") {
 			t.Errorf("source=%s with -Turns -Requests missing columns: got [%s]", src, h)
 		}
+		if hDef := headersOf(&Options{Source: src}); !strings.Contains(hDef, "Status") {
+			t.Errorf("source=%s should show Status column by default, got [%s]", src, hDef)
+		}
+		if hHide := headersOf(&Options{Source: src, HideStatus: true}); strings.Contains(hHide, "Status") {
+			t.Errorf("source=%s with -HideStatus should hide Status column, got [%s]", src, hHide)
+		}
 	}
-
-	// Agy family respects -HideStatus
-	if h := headersOf(&Options{Source: model.SourceAgy, HideStatus: true}); strings.Contains(h, "Status") {
-		t.Errorf("agy with -HideStatus should hide Status column, got [%s]", h)
+	for _, src := range []string{model.SourceClaude, model.SourceT3Claude} {
+		var timeWidth int
+		for _, c := range buildColumns(&Options{Source: src}, sampleSess) {
+			if c.header == "LastActivity" {
+				timeWidth = c.fixedWidth
+				break
+			}
+		}
+		if timeWidth != 19 {
+			t.Errorf("source=%s LastActivity fixedWidth want 19 (second precision), got %d", src, timeWidth)
+		}
 	}
 	// CodeBuddy supports -ActualCredits
 	if h := headersOf(&Options{Source: model.SourceCodeBuddy, ActualCredits: true}); !strings.Contains(h, "ACredits") {

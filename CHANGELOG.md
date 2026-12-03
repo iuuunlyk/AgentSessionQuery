@@ -4,6 +4,21 @@
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-03
+
+### Added（新增）
+
+- `t3-claude` 与 `t3-codex` 支持在列表、详情及 `-AsJson` 中展示 T3 Code 运行状态。
+
+### Changed（变更）
+
+- 统一全来源默认列表，均展示 `Status` 列并支持 `-HideStatus` 隐藏（原生无状态会话显示 `-`）。
+- 调整 `asq claude` 列表的 `LastActivity` 精度为精确到秒，与其余来源保持一致。
+
+### Fixed（修复）
+
+- `asq codebuddy` 与 `asq t3-cb` 列表默认未展示 `Status` 列的问题。
+
 ## [2.1.1] - 2026-12-01
 
 ### Fixed（修复）

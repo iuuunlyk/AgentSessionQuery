@@ -189,6 +189,7 @@ type codexJSONRow struct {
 	LastActivity     string  `json:"LastActivity"`
 	WorkspacePath    string  `json:"WorkspacePath"`
 	Model            *string `json:"Model"`
+	Status           string  `json:"Status,omitempty"`
 	Tokens           int64   `json:"Tokens"`
 	InputTokens      int64   `json:"InputTokens"`
 	OutputTokens     int64   `json:"OutputTokens"`
@@ -210,6 +211,7 @@ type claudeJSONRow struct {
 	MessageCount     *int64  `json:"MessageCount"`
 	RoutingName      string  `json:"RoutingName"`
 	Model            *string `json:"Model"`
+	Status           string  `json:"Status,omitempty"`
 	Tokens           int64   `json:"Tokens"`
 	InputTokens      int64   `json:"InputTokens"`
 	OutputTokens     int64   `json:"OutputTokens"`
@@ -345,6 +347,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
 				WorkspacePath:    s.WorkspacePath,
 				Model:            strPtrIf(s.HasModel, s.Model),
+				Status:           s.Status,
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
 				OutputTokens:     s.Tokens.Output,
@@ -370,6 +373,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				MessageCount:     s.MessageCount,
 				RoutingName:      s.RoutingName,
 				Model:            strPtrIf(s.HasModel, s.Model),
+				Status:           s.Status,
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
 				OutputTokens:     s.Tokens.Output,
@@ -533,6 +537,9 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
+		if strings.TrimSpace(s.Status) != "" {
+			fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
+		}
 		writeTokenTree(w, s.Tokens)
 		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
 		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
@@ -544,6 +551,9 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "RoutingName:", s.RoutingName)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
+		if strings.TrimSpace(s.Status) != "" {
+			fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
+		}
 		writeTokenTree(w, s.Tokens)
 		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
 		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
@@ -715,6 +725,23 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		}
 		return cols
 	}
+	appendStatus := func(cols []columnDef, fixedWidth, maxWidth int) []columnDef {
+		if opts.HideStatus {
+			return cols
+		}
+		return append(cols, columnDef{
+			header:     "Status",
+			fixedWidth: fixedWidth,
+			maxWidth:   maxWidth,
+			mode:       "end",
+			valueFn: func(s model.Session) string {
+				if strings.TrimSpace(s.Status) == "" {
+					return "-"
+				}
+				return s.Status
+			},
+		})
+	}
 
 	switch opts.Source {
 	case model.SourceCodex, model.SourceT3Codex:
@@ -728,8 +755,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			timeFullCol,
 			titleCol,
 			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-			tokensCol,
 		)
+		cols = appendStatus(cols, 0, 10)
+		cols = append(cols, tokensCol)
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
@@ -740,11 +768,12 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		}
 		cols = append(cols,
 			sidCol,
-			columnDef{header: "LastActivity", fixedWidth: 16, mode: "end", valueFn: func(s model.Session) string { return formatTime(s.LastActivity, "2006-01-02 15:04") }},
+			timeFullCol,
 			titleCol,
 			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-			tokensCol,
 		)
+		cols = appendStatus(cols, 0, 10)
+		cols = append(cols, tokensCol)
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
@@ -756,19 +785,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			titleCol,
 			{header: "Model", maxWidth: 20, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
 		}
-		if !opts.HideStatus {
-			cols = append(cols, columnDef{
-				header:     "Status",
-				fixedWidth: 10,
-				mode:       "end",
-				valueFn: func(s model.Session) string {
-					if strings.TrimSpace(s.Status) == "" {
-						return "-"
-					}
-					return s.Status
-				},
-			})
-		}
+		cols = appendStatus(cols, 10, 0)
 		if opts.Tokens {
 			cols = append(cols, tokensCol)
 		}
@@ -799,19 +816,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			titleCol,
 			{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
 		}
-		if !opts.HideStatus {
-			cols = append(cols, columnDef{
-				header:   "Status",
-				maxWidth: 10,
-				mode:     "end",
-				valueFn: func(s model.Session) string {
-					if strings.TrimSpace(s.Status) == "" {
-						return "-"
-					}
-					return s.Status
-				},
-			})
-		}
+		cols = appendStatus(cols, 0, 10)
 		cols = append(cols, tokensCol)
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
@@ -826,8 +831,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			timeFullCol,
 			titleCol,
 			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-			tokensCol,
 		)
+		cols = appendStatus(cols, 0, 10)
+		cols = append(cols, tokensCol)
 		if opts.Credits {
 			cols = append(cols, columnDef{
 				header:     "Credits",
@@ -853,8 +859,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			timeFullCol,
 			titleCol,
 			{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-			tokensCol,
 		}
+		cols = appendStatus(cols, 0, 10)
+		cols = append(cols, tokensCol)
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
@@ -865,8 +872,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			timeFullCol,
 			titleCol,
 			{header: "Model", maxWidth: 22, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-			tokensCol,
 		}
+		cols = appendStatus(cols, 0, 10)
+		cols = append(cols, tokensCol)
 		if opts.Credits {
 			cols = append(cols, columnDef{
 				header:     "Credits",

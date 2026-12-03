@@ -16,6 +16,7 @@ type ThreadInfo struct {
 	ThreadID string
 	Title    string
 	Provider string
+	Status   string
 }
 
 // Index maps canonical provider name -> lowercased native session ID -> ThreadInfo.
@@ -132,8 +133,40 @@ func findStateDB(useDefaultFallback bool, hintPaths ...string) string {
 	return ""
 }
 
+func tableHasColumn(db *sql.DB, tableName, colName string) bool {
+	rows, err := db.Query("PRAGMA table_info(" + tableName + ")")
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			ctype     string
+			notNull   int
+			dfltValue sql.NullString
+			pk        int
+		)
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dfltValue, &pk); err == nil {
+			if strings.EqualFold(strings.TrimSpace(name), colName) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func normalizeT3Status(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "active" {
+		return "running"
+	}
+	return s
+}
+
 // Load reads T3 Code's read-only statev2.sqlite (if present) and indexes all T3-managed
-// provider sessions (antigravity, claudeAgent, codex) along with their UI thread titles.
+// provider sessions (antigravity, claudeAgent, codex, codebuddy) along with their UI thread titles and status.
 // When useDefaultFallback is false, only hintPaths (and their ancestors) are searched so
 // fixture tests using -RootPath stay strictly isolated from the host machine's ~/.t3.
 func Load(useDefaultFallback bool, hintPaths ...string) *Index {
@@ -149,6 +182,19 @@ func Load(useDefaultFallback bool, hintPaths ...string) *Index {
 		return idx
 	}
 	defer db.Close()
+
+	ptHasStatus := tableHasColumn(db, "orchestration_v2_projection_provider_threads", "status")
+	raHasStatus := tableHasColumn(db, "orchestration_v2_projection_run_attempts", "status")
+	raHasOrdinal := tableHasColumn(db, "orchestration_v2_projection_run_attempts", "attempt_ordinal")
+
+	ptActiveByThread := make(map[string]bool)
+	ptStatusByThread := make(map[string]string)
+	raRunningByThread := make(map[string]bool)
+	type raAttemptStatus struct {
+		ordinal int64
+		status  string
+	}
+	raLatestByThread := make(map[string]raAttemptStatus)
 
 	store := func(provider, threadID, title, ptID, payload string) {
 		p := canonicalProvider(provider)
@@ -186,47 +232,116 @@ func Load(useDefaultFallback bool, hintPaths ...string) *Index {
 					Title:    cleanTitle,
 					Provider: p,
 				}
-			} else if prev.Title == "" && cleanTitle != "" {
-				prev.Title = cleanTitle
-				if prev.ThreadID == "" {
-					prev.ThreadID = threadID
+			} else {
+				changed := false
+				if prev.Title == "" && cleanTitle != "" {
+					prev.Title = cleanTitle
+					changed = true
 				}
-				pMap[id] = prev
+				if prev.ThreadID == "" && threadID != "" {
+					prev.ThreadID = threadID
+					changed = true
+				}
+				if changed {
+					pMap[id] = prev
+				}
 			}
 		}
 	}
 
 	// Primary: provider_threads (covers native-thread:<uuid> and pending rows with nativeThreadRef.nativeId)
-	if rows, err := db.Query(`
+	ptStatusExpr := "''"
+	if ptHasStatus {
+		ptStatusExpr = "COALESCE(pt.status, '')"
+	}
+	ptQuery := `
 		SELECT COALESCE(pt.provider, ''), COALESCE(pt.thread_id, ''),
 		       COALESCE(pt.provider_thread_id, ''), COALESCE(pt.payload_json, ''),
-		       COALESCE(t.title, '')
+		       COALESCE(t.title, ''), ` + ptStatusExpr + `
 		FROM orchestration_v2_projection_provider_threads pt
 		LEFT JOIN orchestration_v2_projection_threads t ON t.thread_id = pt.thread_id
-	`); err == nil {
+	`
+	if rows, err := db.Query(ptQuery); err == nil {
 		for rows.Next() {
-			var provider, threadID, ptID, payload, title string
-			if err := rows.Scan(&provider, &threadID, &ptID, &payload, &title); err == nil {
-				store(provider, threadID, title, ptID, payload)
+			var provider, threadID, ptID, payload, title, rawStatus string
+			if err := rows.Scan(&provider, &threadID, &ptID, &payload, &title, &rawStatus); err == nil {
+				tid := strings.TrimSpace(threadID)
+				if st := normalizeT3Status(rawStatus); tid != "" && st != "" {
+					if st == "running" {
+						ptActiveByThread[tid] = true
+					}
+					prev, ok := ptStatusByThread[tid]
+					if !ok || (prev == "not_loaded" && st != "not_loaded") {
+						ptStatusByThread[tid] = st
+					}
+				}
+				store(provider, tid, title, ptID, payload)
 			}
 		}
 		_ = rows.Close()
 	}
 
 	// Secondary: run_attempts (covers cases where nativeThreadId only landed on attempt payload, e.g. claudeAgent)
-	if rows, err := db.Query(`
+	raStatusExpr := "''"
+	if raHasStatus {
+		raStatusExpr = "COALESCE(ra.status, '')"
+	}
+	raOrdinalExpr := "0"
+	raOrderBy := ""
+	if raHasOrdinal {
+		raOrdinalExpr = "COALESCE(ra.attempt_ordinal, 0)"
+		raOrderBy = " ORDER BY ra.attempt_ordinal ASC"
+	}
+	raQuery := `
 		SELECT COALESCE(ra.provider, ''), COALESCE(ra.thread_id, ''),
-		       COALESCE(ra.payload_json, ''), COALESCE(t.title, '')
+		       COALESCE(ra.payload_json, ''), COALESCE(t.title, ''),
+		       ` + raStatusExpr + `, ` + raOrdinalExpr + `
 		FROM orchestration_v2_projection_run_attempts ra
-		LEFT JOIN orchestration_v2_projection_threads t ON t.thread_id = ra.thread_id
-	`); err == nil {
+		LEFT JOIN orchestration_v2_projection_threads t ON t.thread_id = ra.thread_id` + raOrderBy
+	if rows, err := db.Query(raQuery); err == nil {
 		for rows.Next() {
-			var provider, threadID, payload, title string
-			if err := rows.Scan(&provider, &threadID, &payload, &title); err == nil {
-				store(provider, threadID, title, "", payload)
+			var provider, threadID, payload, title, rawStatus string
+			var ordinal int64
+			if err := rows.Scan(&provider, &threadID, &payload, &title, &rawStatus, &ordinal); err == nil {
+				tid := strings.TrimSpace(threadID)
+				if st := normalizeT3Status(rawStatus); tid != "" && st != "" {
+					if st == "running" {
+						raRunningByThread[tid] = true
+					}
+					prev, ok := raLatestByThread[tid]
+					if !ok || ordinal >= prev.ordinal {
+						raLatestByThread[tid] = raAttemptStatus{ordinal: ordinal, status: st}
+					}
+				}
+				store(provider, tid, title, "", payload)
 			}
 		}
 		_ = rows.Close()
+	}
+
+	resolveStatus := func(threadID string) string {
+		tid := strings.TrimSpace(threadID)
+		if tid == "" {
+			return ""
+		}
+		if ptActiveByThread[tid] || raRunningByThread[tid] {
+			return "running"
+		}
+		if ra, ok := raLatestByThread[tid]; ok && ra.status != "" {
+			return ra.status
+		}
+		if st := ptStatusByThread[tid]; st != "" {
+			return st
+		}
+		return ""
+	}
+	for _, pMap := range idx.byProvider {
+		for id, info := range pMap {
+			if info.Status == "" {
+				info.Status = resolveStatus(info.ThreadID)
+				pMap[id] = info
+			}
+		}
 	}
 
 	return idx

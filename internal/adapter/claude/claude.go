@@ -415,11 +415,17 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		}
 
 		src := model.SourceClaude
+		status := ""
 		if info, ok := t3Idx.Lookup("claudeAgent", baseName); ok {
 			src = model.SourceT3Claude
-			if !isAgent && info.Title != "" {
-				title = info.Title
-				hasTitle = true
+			if !isAgent {
+				if info.Title != "" {
+					title = info.Title
+					hasTitle = true
+				}
+				if info.Status != "" {
+					status = info.Status
+				}
 			}
 		} else if isAgent && parentID != "" {
 			if _, ok := t3Idx.Lookup("claudeAgent", parentID); ok {
@@ -445,6 +451,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			MessageCount:    parsed.MessageCount,
 			Model:           canonicalMod,
 			HasModel:        canonicalMod != "",
+			Status:          status,
 			Tokens:          parsed.Tokens,
 			TokenSource:     "transcript",
 			Requests:        parsed.Requests,

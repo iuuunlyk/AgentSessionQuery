@@ -496,11 +496,15 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		}
 
 		src := model.SourceCodex
+		status := ""
 		if info, ok := t3Idx.Lookup("codex", sessionID); ok {
 			src = model.SourceT3Codex
 			if info.Title != "" {
 				title = info.Title
 				hasTitle = true
+			}
+			if info.Status != "" {
+				status = info.Status
 			}
 		}
 
@@ -516,6 +520,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			WorkspacePath:  parsed.WorkspacePath,
 			Model:          parsed.Model,
 			HasModel:       parsed.HasModel,
+			Status:         status,
 			Tokens:         parsed.Tokens,
 			TokenSource:    "transcript",
 			Requests:       parsed.Requests,

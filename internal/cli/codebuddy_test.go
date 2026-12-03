@@ -143,11 +143,16 @@ func TestCodeBuddyAdapterT3TaggingAndTokenIdentity(t *testing.T) {
 		t.Errorf("unexpected ResumeCommand: %q", rc)
 	}
 
-	// B) Family table view auto-shows Source column when t3-cb is present
+	// B) Family table view auto-shows Source and Status columns when t3-cb is present, and respects -HideStatus
 	out.Reset()
 	code = Run([]string{"codebuddy", "-RootPath", cbRoot, "-Global", "-CachePath", cachePath}, &out, &errBuf)
-	if code != 0 || !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "t3-cb") || !strings.Contains(out.String(), "codebuddy") {
-		t.Errorf("expected Source column with codebuddy & t3-cb in table output (code=%d):\n%s", code, out.String())
+	if code != 0 || !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "Status") || !strings.Contains(out.String(), "completed") || !strings.Contains(out.String(), "t3-cb") || !strings.Contains(out.String(), "codebuddy") {
+		t.Errorf("expected Source & Status columns with codebuddy & t3-cb in table output (code=%d):\n%s", code, out.String())
+	}
+	out.Reset()
+	code = Run([]string{"codebuddy", "-RootPath", cbRoot, "-Global", "-HideStatus", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || strings.Contains(out.String(), "Status") {
+		t.Errorf("expected Status column hidden when -HideStatus is set (code=%d):\n%s", code, out.String())
 	}
 
 	// C) `asq t3-cb` filters strictly to t3-cb sessions

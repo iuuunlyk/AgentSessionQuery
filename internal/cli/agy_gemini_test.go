@@ -148,14 +148,17 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 	}
 	_, err = sdb.Exec(`
 		CREATE TABLE orchestration_v2_projection_threads (thread_id text PRIMARY KEY, title text);
-		CREATE TABLE orchestration_v2_projection_provider_threads (provider_thread_id text, thread_id text, provider text, payload_json text);
-		CREATE TABLE orchestration_v2_projection_run_attempts (thread_id text, provider text, payload_json text);
+		CREATE TABLE orchestration_v2_projection_provider_threads (provider_thread_id text, thread_id text, provider text, status text, payload_json text);
+		CREATE TABLE orchestration_v2_projection_run_attempts (thread_id text, provider text, attempt_ordinal integer, status text, payload_json text);
 		INSERT INTO orchestration_v2_projection_threads VALUES
 			('t3-claude-th', 'T3里的Claude标题'),
 			('t3-codex-th', 'T3里的Codex标题');
+		INSERT INTO orchestration_v2_projection_provider_threads VALUES
+			('provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3At3-claude-th%3Aordinal%3A1', 't3-claude-th', 'claudeAgent', 'idle', '{}'),
+			('provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3At3-codex-th%3Aordinal%3A1', 't3-codex-th', 'codex', 'active', '{}');
 		INSERT INTO orchestration_v2_projection_run_attempts VALUES
-			('t3-claude-th', 'claudeAgent', '{"nativeThreadId":"aaaaaaaa-1111-1111-1111-111111111111"}'),
-			('t3-codex-th', 'codex', '{"nativeThreadId":"bbbbbbbb-2222-2222-2222-222222222222"}');
+			('t3-claude-th', 'claudeAgent', 1, 'completed', '{"nativeThreadId":"aaaaaaaa-1111-1111-1111-111111111111"}'),
+			('t3-codex-th', 'codex', 1, 'completed', '{"nativeThreadId":"bbbbbbbb-2222-2222-2222-222222222222"}');
 	`)
 	_ = sdb.Close()
 	if err != nil {
@@ -191,17 +194,30 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 	}
 	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3-claude", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Source"])
 	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Title", "T3里的Claude标题", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Title"])
+	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Status", "completed", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Status"])
 	assertFieldEqual(t, "claude", "cccccccc-3333-3333-3333-333333333333", "Source", "claude", clRows["cccccccc-3333-3333-3333-333333333333"]["Source"])
+	if st, hasSt := clRows["cccccccc-3333-3333-3333-333333333333"]["Status"]; hasSt && st != "" {
+		t.Errorf("native claude session should omit empty Status in JSON, got %#v", st)
+	}
 
-	// Plan A: asq claude table automatically displays Source column when t3-claude is present
+	// Plan A: asq claude table automatically displays Source and Status columns, and -HideStatus hides Status
 	out.Reset()
 	errBuf.Reset()
 	code = Run([]string{"claude", "-RootPath", claudeRoot, "-Global", "-CachePath", cachePath}, &out, &errBuf)
 	if code != 0 {
 		t.Fatalf("claude table exit=%d stderr=%s", code, errBuf.String())
 	}
-	if !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "t3-claude") {
-		t.Errorf("expected Source column with t3-claude in claude table, got:\n%s", out.String())
+	if !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "t3-claude") || !strings.Contains(out.String(), "Status") || !strings.Contains(out.String(), "completed") {
+		t.Errorf("expected Source and Status columns with t3-claude completed in claude table, got:\n%s", out.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	code = Run([]string{"claude", "-RootPath", claudeRoot, "-Global", "-HideStatus", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("claude -HideStatus exit=%d stderr=%s", code, errBuf.String())
+	}
+	if strings.Contains(out.String(), "Status") {
+		t.Errorf("expected -HideStatus to hide Status column in claude table, got:\n%s", out.String())
 	}
 
 	// asq t3-claude returns ONLY the t3-claude session
@@ -216,6 +232,7 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 		t.Fatalf("expected 1 t3-claude session, got %d", len(t3ClRows))
 	}
 	assertFieldEqual(t, "t3-claude", "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3-claude", t3ClRows[0]["Source"])
+	assertFieldEqual(t, "t3-claude", "aaaaaaaa-1111-1111-1111-111111111111", "Status", "completed", t3ClRows[0]["Status"])
 
 	// Seed Codex root with 1 T3 session + 1 native CLI session
 	codexRoot := filepath.Join(base, "codex-data")
@@ -243,6 +260,7 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 	}
 	assertFieldEqual(t, "t3-codex", "bbbbbbbb-2222-2222-2222-222222222222", "Source", "t3-codex", t3CxRows[0]["Source"])
 	assertFieldEqual(t, "t3-codex", "bbbbbbbb-2222-2222-2222-222222222222", "Title", "T3里的Codex标题", t3CxRows[0]["Title"])
+	assertFieldEqual(t, "t3-codex", "bbbbbbbb-2222-2222-2222-222222222222", "Status", "running", t3CxRows[0]["Status"])
 }
 
 func TestGeminiCLIAdapterAndTokenMath(t *testing.T) {
