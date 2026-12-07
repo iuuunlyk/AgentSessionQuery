@@ -350,8 +350,34 @@ func FilterAndSort(all []model.Session, spec model.QuerySpec, screenCap int) mod
 	queryLower := strings.ToLower(strings.TrimSpace(spec.Query))
 	titleLower := strings.ToLower(strings.TrimSpace(spec.TitleLike))
 
+	var engineSet map[string]struct{}
+	if len(spec.Engines) > 0 {
+		engineSet = make(map[string]struct{}, len(spec.Engines))
+		for _, e := range spec.Engines {
+			engineSet[strings.ToLower(strings.TrimSpace(e))] = struct{}{}
+		}
+	}
+	var hostSet map[string]struct{}
+	if len(spec.Hosts) > 0 {
+		hostSet = make(map[string]struct{}, len(spec.Hosts))
+		for _, h := range spec.Hosts {
+			hostSet[strings.ToLower(strings.TrimSpace(h))] = struct{}{}
+		}
+	}
+
 	filtered := make([]model.Session, 0, len(all))
 	for _, s := range all {
+		// Orthogonal Engine / Host filters
+		if engineSet != nil {
+			if _, ok := engineSet[strings.ToLower(model.SessionEngine(s))]; !ok {
+				continue
+			}
+		}
+		if hostSet != nil {
+			if _, ok := hostSet[strings.ToLower(model.SessionHost(s))]; !ok {
+				continue
+			}
+		}
 		// MainOnly filter
 		if spec.MainOnly && s.IsSubagent {
 			continue

@@ -8,15 +8,22 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
 )
 
-const AppVersion = "v2.2.0"
+const AppVersion = "v2.3.0"
 
 type Options struct {
 	Subcommand string // "" | "cache"
 	CacheOp    string // "status" | "rebuild"
 
 	Source                string
+	SourceOmitted         bool
+	Engines               []string
+	Hosts                 []string
+	RawAi                 string
+	RawHost               string
 	RootPath              string
 	DbPath                string
 	Limit                 int
@@ -97,9 +104,37 @@ var sourceAliases = map[string]string{
 	"kimi-app":         "kimi-desktop",
 }
 
+var hostAliases = map[string]string{
+	"cli":     model.HostCLI,
+	"desktop": model.HostDesktop,
+	"app":     model.HostDesktop,
+	"t3":      model.HostT3,
+	"orca":    model.HostOrca,
+	"or":      model.HostOrca,
+}
+
+var engineAliases = map[string]string{
+	"codex":       model.EngineCodex,
+	"cdx":         model.EngineCodex,
+	"claude":      model.EngineClaude,
+	"cld":         model.EngineClaude,
+	"workbuddy":   model.EngineWorkBuddy,
+	"wkb":         model.EngineWorkBuddy,
+	"codebuddy":   model.EngineCodeBuddy,
+	"cdb":         model.EngineCodeBuddy,
+	"agy":         model.EngineAgy,
+	"antigravity": model.EngineAgy,
+	"kimi":        model.EngineKimi,
+	"kim":         model.EngineKimi,
+	"gemini":      model.EngineGemini,
+	"gem":         model.EngineGemini,
+}
+
 var paramTable = []paramSpec{
 	{name: "Source", position: 0, validValues: canonicalSources},
 	{name: "Limit", aliases: []string{"n"}, position: 1, example: "例如 -n 20"},
+	{name: "Host", position: -1, example: "例如 -host cli 或 -host cli,desktop"},
+	{name: "Ai", aliases: []string{"engine", "agent"}, position: -1, example: "例如 -ai kimi 或 -ai claude,codex"},
 	{name: "RootPath", position: -1, example: `例如 -RootPath D:\sessions`},
 	{name: "DbPath", position: -1, example: `例如 -DbPath C:\Users\me\.workbuddy\workbuddy.db`},
 	{name: "ShowCommands", aliases: []string{"c"}, isSwitch: true, position: -1},
@@ -493,6 +528,8 @@ func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 
 	// Apply parsed named values
 	opts.Source = strings.ToLower(named["Source"])
+	opts.RawHost = strings.TrimSpace(named["Host"])
+	opts.RawAi = strings.TrimSpace(named["Ai"])
 	opts.RootPath = named["RootPath"]
 	opts.DbPath = named["DbPath"]
 	opts.ShowCommands = named["ShowCommands"] == "true"
@@ -522,7 +559,12 @@ func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 	opts.AsJson = named["AsJson"] == "true"
 
 	if opts.Source == "" {
-		return nil, argErr("请指定查询来源：%s（例如 asq t3 -g、asq orca -g 或 asq kimi -g）", strings.Join(canonicalSources, " / "))
+		opts.Source = model.SourceAll
+		opts.SourceOmitted = true
+	}
+
+	if err := resolveDimensions(opts); err != nil {
+		return nil, err
 	}
 
 	// Validate Limit (match v1.7.5 friendly error when a stray word lands in Limit slot)
@@ -597,10 +639,15 @@ func HelpText() string {
 	return fmt.Sprintf(`asq (%s) - 本机 Codex / Claude / WorkBuddy / CodeBuddy / Antigravity / Kimi / T3 Code / Orca / Gemini 历史会话统一查询命令
 
 用法:
-  asq <来源> [条数] [选项]
+  asq [来源] [条数] [选项]       （可省略来源，默认 all；裸敲 asq 显示帮助）
   asq cache <status|rebuild>
 
-原生与家族来源:
+正交双维筛选（参数不区分大小写，支持逗号多选，可省略来源直接使用）:
+  -host <载体>    按运行载体/宿主筛选：cli / desktop（别名 app）/ t3 / orca（别名 or）
+  -ai <智能体>    按智能体内核筛选：codex / claude / workbuddy / codebuddy / agy / kimi / gemini
+                  （兼容 -engine / -agent 别名，及 antigravity / cld / cdx / cdb / kim / gem / wkb 简写）
+
+原生与家族来源（高频快捷入口，与 -host / -ai 完全兼容）:
   codex        查询本机 Codex 会话（含原生 codex、t3-cdx 与 or-cdx）
   claude       查询本机 Claude Code 会话（含原生 claude、t3-cld 与 or-cld）
   workbuddy    查询本机 WorkBuddy 会话（~/.workbuddy/workbuddy.db，只读）
@@ -610,7 +657,7 @@ func HelpText() string {
   kimi         查询本机全部 Kimi 会话（含原生 kimi、kimi-desktop、t3-kim 与 or-kim）
   kimi-desktop 仅查询 Kimi Desktop 客户端会话（%%APPDATA%%\kimi-desktop）
   gemini       查询本机 Google Gemini CLI 会话（~/.gemini/tmp）
-  all          跨客户端联合查询全部已安装数据源
+  all          跨客户端联合查询全部已安装数据源（传入任意 -选项 时可省略）
 
 宿主与 3 字母细分来源（兼容 t3-claude / t3-codex / t3-cb / orca-* 旧别名）:
   t3           T3 Code 下全部会话（t3-cld / t3-cdx / t3-cdb / t3-agy / t3-kim）
@@ -659,18 +706,18 @@ WorkBuddy 专属选项:
   -RootPath <路径>           指定单一数据根目录（测试隔离模式下同样限定元数据搜索范围）
 
 示例:
+  asq -g -n 10                       省略 all，直接查全局最近 10 条会话
+  asq -host t3 -g                    只看 T3 Code 下全部会话（等价 asq t3 -g）
+  asq -host desktop -g               只看所有桌面客户端（WorkBuddy + Kimi Desktop）
+  asq kimi -host cli -g              只看纯原生 Kimi Code CLI 会话
+  asq claude -host cli -g            只看纯原生 Claude Code CLI 会话
+  asq orca -ai kimi,agy -g           只看 Orca 下的 Kimi 与 Antigravity 会话
+  asq -ai claude,codex -g -d week    本周 Claude 与 Codex 会话对比
+  asq -s 8486cdfd                    跨全部客户端直接查看指定会话详情
   asq codex -g                       全局最近 20 条 Codex 会话（含 t3-cdx / or-cdx）
-  asq claude -g -d today             今日活动的 Claude 会话（含 t3-cld / or-cld）
-  asq codebuddy -g                   全部 CodeBuddy 会话（codebuddy + t3-cdb + or-cdb）
   asq kimi -g                        全部 Kimi 会话（kimi + kimi-desktop + or-kim）
   asq kimi-desktop -g                仅 Kimi Desktop 客户端会话
-  asq agy -g                         全部 Antigravity 会话（antigravity + t3-agy + or-agy）
-  asq t3 -g                          T3 Code 下全部会话
-  asq orca -g                        Orca 客户端下全部会话（亦可写 asq or -g）
-  asq or-cld -g                      仅 Orca 下的 Claude Code 会话
   asq workbuddy -g -Tokens -Credits  WorkBuddy 列表同时展示 Token 与显示积分
-  asq workbuddy -s ag-2046da         用列表缩略号直接查看子智能体详情
-  asq all -g -d week -o Tokens       本周全客户端按 Token 降序排行
   asq cache status                   查看本地增量索引缓存状态
 
 参数写错提示示例:

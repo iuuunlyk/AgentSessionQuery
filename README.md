@@ -1,6 +1,6 @@
 # AgentsSessionQuery（asq）
 
-一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.2.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
+一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.3.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
 支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、T3 Code 与 Orca 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
@@ -66,7 +66,7 @@ flowchart LR
 | `asq or-<cli>` | 仅 Orca 下指定 CLI（`cld`/`cdx`/`cdb`/`agy`/`kim`） | `or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim` | 对应数据源目录（兼容 `orca-claude` / `orca-cb` 等别名） |
 | `asq all` | 跨客户端联合查询全部已安装数据源 | 上述全部规范来源名 | 并发扫描全部已安装数据源 |
 
-> 注：`asq codex`、`asq claude`、`asq codebuddy` 与 `asq kimi` 采用家族视图——当结果中存在非原生来源（如 `kimi-desktop`、`t3-*` 或 `or-*`）会话时，表格首列会自动显示 `Source` 列区分来源；若全是原生 CLI 会话则保持紧凑布局。
+> 注：`asq codex`、`asq claude`、`asq codebuddy` 与 `asq kimi` 采用家族视图——当结果中存在非原生来源（如 `kimi-desktop`、`t3-*` 或 `or-*`）会话时，表格首列会自动显示 `Source` 列区分来源；若全是原生 CLI 会话则保持紧凑布局。传入任意 `-选项` 时可省略 `all` 直接执行（例如 `asq -g`、`asq -host t3 -g`、`asq -host desktop -g`、`asq kimi -host cli -g`、`asq -ai claude,codex -g`），`-AsJson` 同步透出 `Engine` 与 `Host` 字段。
 
 ### CLI 来源简写规范表
 
@@ -142,8 +142,8 @@ if ($userPath -notlike "*$binDir*") {
 4. **重开终端验证生效**：
 
 ```powershell
-Get-Command asq        # CommandType 应为 Application，Version 为 2.2.0.0，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.2.0
+Get-Command asq        # CommandType 应为 Application，Version 为 2.3.0.0，Source 指向 asq.exe
+asq -v                 # 应输出 asq v2.3.0
 ```
 
 ---
@@ -154,6 +154,8 @@ asq -v                 # 应输出 asq v2.2.0
 
 | 参数 / 别名 | 说明 |
 | --- | --- |
+| `-host <载体>` | 按运行载体/宿主正交筛选（不区分大小写，支持逗号多选）：`cli` / `desktop`（别名 `app`）/ `t3` / `orca`（别名 `or`） |
+| `-ai <智能体>` | 按智能体内核正交筛选（别名 `-engine` / `-agent`，支持逗号多选）：`codex` / `claude` / `workbuddy` / `codebuddy` / `agy` / `kimi` / `gemini`（兼容 `antigravity` 及 3 字母简写） |
 | `-n`, `-Limit <N>` | 输出条数（默认 `20`；屏幕视图上限 `200`，`-AsJson` 导出无上限） |
 | `-g`, `-Global` | 全局查询，不按当前目录筛选 |
 | `-r`, `-IncludeSubdirectories` | 按当前目录及其子目录筛选 |

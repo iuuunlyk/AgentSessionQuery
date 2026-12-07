@@ -4,12 +4,18 @@
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-07
+
 ### Added（新增）
 
+- 正交双维筛选参数 `-host` / `-ai` 及省略 `all` 快捷查询：
+  - `-host` 按运行载体/宿主筛选（`cli` / `desktop`[别名 `app`] / `t3` / `orca`[别名 `or`]），`-ai`（别名 `-engine` / `-agent`）按智能体内核筛选，均不区分大小写且支持逗号多选；
+  - 传入任意 `-` 选项时默认按 `all` 全源执行（如 `asq -g`、`asq -host desktop -g`、`asq -s <id>`），冲突参数组合直接给出中文报错提示，既有位置参数全部兼容；
+  - 全来源 `-AsJson` 输出在保留 `Source` 的基础上增量补充 `Engine` 与 `Host` 字段。
 - Kimi Desktop 客户端会话与子智能体识别，来源标识为 `kimi-desktop`：
   - `asq kimi-desktop`（兼容 `km-desk` / `kimi-app`）单独筛选桌面端任务，`asq kimi` 与 `asq all` 同步纳入并在列表显示 `Source` 列；
   - 同步桌面端会话标题、运行状态与工作区路径，自动过滤标题生成辅助任务及已删残余记录；
-  - 独立列出非空子智能体并支持 `--main-only` 过滤，详情与 `-AsJson` 补充 `ParentSessionId` 与 `IsSubagent` 字段。
+  - 独立列出非空子智能体并接入既有 `--main-only` 过滤，详情与 `-AsJson` 补充 `ParentSessionId` 与 `IsSubagent` 字段。
 
 ## [2.2.0] - 2026-12-03
 

@@ -31,7 +31,94 @@ const (
 	SourceOrcaKimi   = "or-kim" // Orca -> Kimi Code
 
 	SourceAll = "all"
+
+	// Canonical Engine values (dimension 1: underlying agent/CLI kernel)
+	EngineCodex     = "codex"
+	EngineClaude    = "claude"
+	EngineWorkBuddy = "workbuddy"
+	EngineCodeBuddy = "codebuddy"
+	EngineAgy       = "agy"
+	EngineKimi      = "kimi"
+	EngineGemini    = "gemini"
+
+	// Canonical Host values (dimension 2: launcher/surface runtime)
+	HostCLI     = "cli"
+	HostDesktop = "desktop"
+	HostT3      = "t3"
+	HostOrca    = "orca"
 )
+
+var (
+	AllEngines = []string{
+		EngineCodex, EngineClaude, EngineWorkBuddy, EngineCodeBuddy, EngineAgy, EngineKimi, EngineGemini,
+	}
+	AllHosts = []string{
+		HostCLI, HostDesktop, HostT3, HostOrca,
+	}
+	AllConcreteSources = []string{
+		SourceCodex, SourceT3Codex, SourceOrcaCodex,
+		SourceClaude, SourceT3Claude, SourceOrcaClaude,
+		SourceWorkBuddy,
+		SourceCodeBuddy, SourceT3CB, SourceOrcaCB,
+		SourceAntigravity, SourceT3Agy, SourceOrcaAgy,
+		SourceKimi, SourceKimiDesktop, SourceT3Kimi, SourceOrcaKimi,
+		SourceGemini,
+	}
+)
+
+// SourceEngine derives the canonical Engine dimension from a concrete Source string.
+func SourceEngine(src string) string {
+	switch {
+	case IsCodexFamily(src):
+		return EngineCodex
+	case IsClaudeFamily(src):
+		return EngineClaude
+	case src == SourceWorkBuddy:
+		return EngineWorkBuddy
+	case IsCodeBuddyFamily(src):
+		return EngineCodeBuddy
+	case IsAgyFamily(src):
+		return EngineAgy
+	case IsKimiFamily(src):
+		return EngineKimi
+	case src == SourceGemini:
+		return EngineGemini
+	default:
+		return ""
+	}
+}
+
+// SourceHost derives the canonical Host/surface dimension from a concrete Source string.
+func SourceHost(src string) string {
+	switch {
+	case IsT3Source(src):
+		return HostT3
+	case IsOrcaSource(src):
+		return HostOrca
+	case src == SourceWorkBuddy || src == SourceKimiDesktop:
+		return HostDesktop
+	case src == SourceCodex || src == SourceClaude || src == SourceCodeBuddy || src == SourceAntigravity || src == SourceKimi || src == SourceGemini:
+		return HostCLI
+	default:
+		return ""
+	}
+}
+
+// SessionEngine returns the session's canonical Engine (falling back to SourceEngine).
+func SessionEngine(s Session) string {
+	if s.Engine != "" {
+		return s.Engine
+	}
+	return SourceEngine(s.Source)
+}
+
+// SessionHost returns the session's canonical Host (falling back to SourceHost).
+func SessionHost(s Session) string {
+	if s.Host != "" {
+		return s.Host
+	}
+	return SourceHost(s.Source)
+}
 
 func IsAgyFamily(src string) bool {
 	return src == SourceAgy || src == SourceAntigravity || src == SourceT3Agy || src == SourceOrcaAgy
@@ -79,6 +166,8 @@ type TokenBreakdown struct {
 // Session is the canonical unified model across all AI client adapters.
 type Session struct {
 	Source          string         `json:"source"`
+	Engine          string         `json:"engine,omitempty"`
+	Host            string         `json:"host,omitempty"`
 	SessionID       string         `json:"sessionId"`
 	IsSubagent      bool           `json:"isSubagent"`
 	IsSynthetic     bool           `json:"isSynthetic"`
@@ -130,6 +219,8 @@ type SourceHealth struct {
 // QuerySpec is the unified query specification shared by CLI and future Web API.
 type QuerySpec struct {
 	Sources               []string
+	Engines               []string
+	Hosts                 []string
 	Global                bool
 	IncludeSubdirectories bool
 	WorkspacePath         string

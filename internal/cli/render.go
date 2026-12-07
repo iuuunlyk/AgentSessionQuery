@@ -182,6 +182,8 @@ func strPtrIf(has bool, v string) *string {
 
 type codexJSONRow struct {
 	Source           string  `json:"Source"`
+	Engine           string  `json:"Engine"`
+	Host             string  `json:"Host"`
 	Lane             string  `json:"Lane"`
 	SessionId        string  `json:"SessionId"`
 	Title            *string `json:"Title"`
@@ -203,6 +205,8 @@ type codexJSONRow struct {
 
 type claudeJSONRow struct {
 	Source           string  `json:"Source"`
+	Engine           string  `json:"Engine"`
+	Host             string  `json:"Host"`
 	SessionId        string  `json:"SessionId"`
 	Title            *string `json:"Title"`
 	WorkspacePath    string  `json:"WorkspacePath"`
@@ -225,6 +229,8 @@ type claudeJSONRow struct {
 }
 
 type workbuddyJSONRow struct {
+	Engine           string   `json:"Engine"`
+	Host             string   `json:"Host"`
 	SessionId        string   `json:"SessionId"`
 	Type             string   `json:"Type"`
 	Title            string   `json:"Title"`
@@ -250,6 +256,8 @@ type workbuddyJSONRow struct {
 
 type agyJSONRow struct {
 	Source           string  `json:"Source"`
+	Engine           string  `json:"Engine"`
+	Host             string  `json:"Host"`
 	SessionId        string  `json:"SessionId"`
 	Title            string  `json:"Title"`
 	WorkspacePath    string  `json:"WorkspacePath"`
@@ -272,6 +280,8 @@ type agyJSONRow struct {
 
 type codebuddyJSONRow struct {
 	Source           string   `json:"Source"`
+	Engine           string   `json:"Engine"`
+	Host             string   `json:"Host"`
 	SessionId        string   `json:"SessionId"`
 	Title            string   `json:"Title"`
 	WorkspacePath    string   `json:"WorkspacePath"`
@@ -295,6 +305,8 @@ type codebuddyJSONRow struct {
 }
 
 type geminiJSONRow struct {
+	Engine           string  `json:"Engine"`
+	Host             string  `json:"Host"`
 	SessionId        string  `json:"SessionId"`
 	Title            string  `json:"Title"`
 	WorkspacePath    string  `json:"WorkspacePath"`
@@ -314,6 +326,8 @@ type geminiJSONRow struct {
 
 type kimiJSONRow struct {
 	Source           string  `json:"Source"`
+	Engine           string  `json:"Engine"`
+	Host             string  `json:"Host"`
 	SessionId        string  `json:"SessionId"`
 	Title            string  `json:"Title"`
 	WorkspacePath    string  `json:"WorkspacePath"`
@@ -337,6 +351,8 @@ type kimiJSONRow struct {
 
 type allJSONRow struct {
 	Source           string   `json:"Source"`
+	Engine           string   `json:"Engine"`
+	Host             string   `json:"Host"`
 	SessionId        string   `json:"SessionId"`
 	Title            string   `json:"Title"`
 	WorkspacePath    string   `json:"WorkspacePath"`
@@ -368,6 +384,8 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 		for _, s := range sessions {
 			rows = append(rows, codexJSONRow{
 				Source:           s.Source,
+				Engine:           model.SessionEngine(s),
+				Host:             model.SessionHost(s),
 				Lane:             s.Lane,
 				SessionId:        s.SessionID,
 				Title:            strPtrIf(s.HasTitle, s.Title),
@@ -393,6 +411,8 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 		for _, s := range sessions {
 			rows = append(rows, claudeJSONRow{
 				Source:           s.Source,
+				Engine:           model.SessionEngine(s),
+				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            strPtrIf(s.HasTitle, s.Title),
 				WorkspacePath:    s.WorkspacePath,
@@ -419,6 +439,8 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 		rows := make([]workbuddyJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, workbuddyJSONRow{
+				Engine:           model.SessionEngine(s),
+				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Type:             s.Type,
 				Title:            s.Title,
@@ -448,6 +470,8 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 		for _, s := range sessions {
 			rows = append(rows, agyJSONRow{
 				Source:           s.Source,
+				Engine:           model.SessionEngine(s),
+				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
 				WorkspacePath:    s.WorkspacePath,
@@ -474,6 +498,8 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 		for _, s := range sessions {
 			rows = append(rows, codebuddyJSONRow{
 				Source:           s.Source,
+				Engine:           model.SessionEngine(s),
+				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
 				WorkspacePath:    s.WorkspacePath,
@@ -502,6 +528,8 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 		for _, s := range sessions {
 			rows = append(rows, kimiJSONRow{
 				Source:           s.Source,
+				Engine:           model.SessionEngine(s),
+				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
 				WorkspacePath:    s.WorkspacePath,
@@ -528,6 +556,8 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 		rows := make([]geminiJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, geminiJSONRow{
+				Engine:           model.SessionEngine(s),
+				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
 				WorkspacePath:    s.WorkspacePath,
@@ -551,6 +581,8 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 		for _, s := range sessions {
 			rows = append(rows, allJSONRow{
 				Source:           s.Source,
+				Engine:           model.SessionEngine(s),
+				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
 				WorkspacePath:    s.WorkspacePath,
@@ -586,7 +618,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 
 func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 	fmt.Fprintln(w, strings.Repeat("-", 80))
-	if showSource || model.IsAgyFamily(s.Source) || model.IsHostedSource(s.Source) {
+	if showSource || model.IsAgyFamily(s.Source) || model.IsHostedSource(s.Source) || s.Source == model.SourceKimiDesktop {
 		fmt.Fprintf(w, "%-17s %s\n", "Source:", s.Source)
 	}
 	if strings.TrimSpace(s.AdoptedFrom) != "" {

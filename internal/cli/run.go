@@ -61,84 +61,65 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	// Resolve source adapters
-	var targetAdapters []adapter.Adapter
-	var sourceFilter func(string) bool
-	var emptyTargetLabel string
-	switch opts.Source {
-	case model.SourceCodex:
-		targetAdapters = []adapter.Adapter{codex.New()}
-	case model.SourceClaude:
-		targetAdapters = []adapter.Adapter{claude.New()}
-	case model.SourceWorkBuddy:
-		targetAdapters = []adapter.Adapter{workbuddy.New()}
-	case model.SourceCodeBuddy:
-		targetAdapters = []adapter.Adapter{codebuddy.New()}
-	case model.SourceAgy:
-		targetAdapters = []adapter.Adapter{agy.New()}
-	case model.SourceAntigravity:
-		targetAdapters = []adapter.Adapter{agy.NewNativeOnly()}
-		sourceFilter = func(s string) bool { return s == model.SourceAntigravity }
-		emptyTargetLabel = "Antigravity"
-	case model.SourceT3Agy:
-		targetAdapters = []adapter.Adapter{agy.NewT3Only()}
-		sourceFilter = func(s string) bool { return s == model.SourceT3Agy }
-		emptyTargetLabel = "T3 Code (Antigravity)"
-	case model.SourceT3Claude:
-		targetAdapters = []adapter.Adapter{claude.New()}
-		sourceFilter = func(s string) bool { return s == model.SourceT3Claude }
-		emptyTargetLabel = "T3 Code (Claude)"
-	case model.SourceT3Codex:
-		targetAdapters = []adapter.Adapter{codex.New()}
-		sourceFilter = func(s string) bool { return s == model.SourceT3Codex }
-		emptyTargetLabel = "T3 Code (Codex)"
-	case model.SourceT3CB:
-		targetAdapters = []adapter.Adapter{codebuddy.New()}
-		sourceFilter = func(s string) bool { return s == model.SourceT3CB }
-		emptyTargetLabel = "T3 Code (CodeBuddy)"
-	case model.SourceT3Kimi:
-		targetAdapters = []adapter.Adapter{kimi.NewCLIOnly()}
-		sourceFilter = func(s string) bool { return s == model.SourceT3Kimi }
-		emptyTargetLabel = "T3 Code (Kimi)"
-	case model.SourceT3:
-		targetAdapters = []adapter.Adapter{agy.NewT3Only(), claude.New(), codex.New(), codebuddy.New(), kimi.NewCLIOnly()}
-		sourceFilter = model.IsT3Source
-		emptyTargetLabel = "T3 Code"
-	case model.SourceOrcaAgy:
-		targetAdapters = []adapter.Adapter{agy.NewOrcaOnly()}
-		sourceFilter = func(s string) bool { return s == model.SourceOrcaAgy }
-		emptyTargetLabel = "Orca (Antigravity)"
-	case model.SourceOrcaClaude:
-		targetAdapters = []adapter.Adapter{claude.New()}
-		sourceFilter = func(s string) bool { return s == model.SourceOrcaClaude }
-		emptyTargetLabel = "Orca (Claude)"
-	case model.SourceOrcaCodex:
-		targetAdapters = []adapter.Adapter{codex.New()}
-		sourceFilter = func(s string) bool { return s == model.SourceOrcaCodex }
-		emptyTargetLabel = "Orca (Codex)"
-	case model.SourceOrcaCB:
-		targetAdapters = []adapter.Adapter{codebuddy.New()}
-		sourceFilter = func(s string) bool { return s == model.SourceOrcaCB }
-		emptyTargetLabel = "Orca (CodeBuddy)"
-	case model.SourceOrcaKimi:
-		targetAdapters = []adapter.Adapter{kimi.NewCLIOnly()}
-		sourceFilter = func(s string) bool { return s == model.SourceOrcaKimi }
-		emptyTargetLabel = "Orca (Kimi)"
-	case model.SourceOrca:
-		targetAdapters = []adapter.Adapter{agy.NewOrcaOnly(), claude.New(), codex.New(), codebuddy.New(), kimi.NewCLIOnly()}
-		sourceFilter = model.IsOrcaSource
-		emptyTargetLabel = "Orca"
-	case model.SourceKimi:
-		targetAdapters = []adapter.Adapter{kimi.New()}
-	case model.SourceKimiDesktop:
-		targetAdapters = []adapter.Adapter{kimi.NewDesktopOnly()}
-		sourceFilter = func(s string) bool { return s == model.SourceKimiDesktop }
-		emptyTargetLabel = "Kimi Desktop"
-	case model.SourceGemini:
-		targetAdapters = []adapter.Adapter{gemini.New()}
-	case model.SourceAll:
-		targetAdapters = []adapter.Adapter{codex.New(), claude.New(), workbuddy.New(), codebuddy.New(), agy.New(), kimi.New(), gemini.New()}
+	// Resolve source adapters dynamically from orthogonal (Engines x Hosts) intersection
+	allowedSources := make(map[string]bool)
+	engineSet := toStringSet(opts.Engines)
+	hostSet := toStringSet(opts.Hosts)
+	for _, cs := range model.AllConcreteSources {
+		if engineSet[model.SourceEngine(cs)] && hostSet[model.SourceHost(cs)] {
+			allowedSources[cs] = true
+		}
 	}
+
+	var targetAdapters []adapter.Adapter
+	if allowedSources[model.SourceCodex] || allowedSources[model.SourceT3Codex] || allowedSources[model.SourceOrcaCodex] {
+		targetAdapters = append(targetAdapters, codex.New())
+	}
+	if allowedSources[model.SourceClaude] || allowedSources[model.SourceT3Claude] || allowedSources[model.SourceOrcaClaude] {
+		targetAdapters = append(targetAdapters, claude.New())
+	}
+	if allowedSources[model.SourceWorkBuddy] {
+		targetAdapters = append(targetAdapters, workbuddy.New())
+	}
+	if allowedSources[model.SourceCodeBuddy] || allowedSources[model.SourceT3CB] || allowedSources[model.SourceOrcaCB] {
+		targetAdapters = append(targetAdapters, codebuddy.New())
+	}
+	{
+		wantNat := allowedSources[model.SourceAntigravity]
+		wantT3 := allowedSources[model.SourceT3Agy]
+		wantOrca := allowedSources[model.SourceOrcaAgy]
+		switch {
+		case wantNat && !wantT3 && !wantOrca:
+			targetAdapters = append(targetAdapters, agy.NewNativeOnly())
+		case !wantNat && wantT3 && !wantOrca:
+			targetAdapters = append(targetAdapters, agy.NewT3Only())
+		case !wantNat && !wantT3 && wantOrca:
+			targetAdapters = append(targetAdapters, agy.NewOrcaOnly())
+		case wantNat || wantT3 || wantOrca:
+			targetAdapters = append(targetAdapters, agy.New())
+		}
+	}
+	{
+		wantCLI := allowedSources[model.SourceKimi] || allowedSources[model.SourceT3Kimi] || allowedSources[model.SourceOrcaKimi]
+		wantDesktop := allowedSources[model.SourceKimiDesktop]
+		switch {
+		case wantCLI && !wantDesktop:
+			targetAdapters = append(targetAdapters, kimi.NewCLIOnly())
+		case !wantCLI && wantDesktop:
+			targetAdapters = append(targetAdapters, kimi.NewDesktopOnly())
+		case wantCLI && wantDesktop:
+			targetAdapters = append(targetAdapters, kimi.New())
+		}
+	}
+	if allowedSources[model.SourceGemini] {
+		targetAdapters = append(targetAdapters, gemini.New())
+	}
+
+	var sourceFilter func(string) bool
+	if len(allowedSources) < len(model.AllConcreteSources) {
+		sourceFilter = func(s string) bool { return allowedSources[s] }
+	}
+	emptyTargetLabel := resolveEmptyTargetLabel(opts)
 
 	// Collect concurrently across sources (1 source = direct; multi-source = parallel goroutines)
 	type collectOut struct {
@@ -183,14 +164,13 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		if r.res.Health.Exists {
 			anyExists = true
 		}
-		if sourceFilter != nil {
-			for _, s := range r.res.Sessions {
-				if sourceFilter(s.Source) {
-					allSessions = append(allSessions, s)
-				}
+		for _, s := range r.res.Sessions {
+			if sourceFilter != nil && !sourceFilter(s.Source) {
+				continue
 			}
-		} else {
-			allSessions = append(allSessions, r.res.Sessions...)
+			s.Engine = model.SessionEngine(s)
+			s.Host = model.SessionHost(s)
+			allSessions = append(allSessions, s)
 		}
 	}
 
@@ -239,6 +219,8 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 
 	spec := model.QuerySpec{
 		Sources:               []string{opts.Source},
+		Engines:               opts.Engines,
+		Hosts:                 opts.Hosts,
 		Global:                opts.Global,
 		IncludeSubdirectories: opts.IncludeSubdirectories,
 		WorkspacePath:         currentWS,
