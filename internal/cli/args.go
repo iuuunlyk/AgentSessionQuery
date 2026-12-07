@@ -65,7 +65,7 @@ type paramSpec struct {
 }
 
 var canonicalSources = []string{
-	"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "kimi", "gemini",
+	"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "kimi", "kimi-desktop", "gemini",
 	"t3", "t3-cld", "t3-cdx", "t3-cdb", "t3-agy", "t3-kim",
 	"orca", "or-cld", "or-cdx", "or-cdb", "or-agy", "or-kim",
 	"all",
@@ -92,6 +92,9 @@ var sourceAliases = map[string]string{
 	"or-antigravity":   "or-agy",
 	"orca-kimi":        "or-kim",
 	"or-kimi":          "or-kim",
+	"km-desk":          "kimi-desktop",
+	"kimi-desk":        "kimi-desktop",
+	"kimi-app":         "kimi-desktop",
 }
 
 var paramTable = []paramSpec{
@@ -604,7 +607,8 @@ func HelpText() string {
   codebuddy    查询本机 CodeBuddy 会话（含原生 codebuddy、t3-cdb 与 or-cdb）
   agy          查询本机全部 Antigravity 会话（原生 antigravity、t3-agy 与 or-agy）
   antigravity  仅查询原生独立 Antigravity CLI 会话（~/.gemini/antigravity-cli）
-  kimi         查询本机 Kimi Code 会话（含原生 kimi、t3-kim 与 or-kim）
+  kimi         查询本机全部 Kimi 会话（含原生 kimi、kimi-desktop、t3-kim 与 or-kim）
+  kimi-desktop 仅查询 Kimi Desktop 客户端会话（%%APPDATA%%\kimi-desktop）
   gemini       查询本机 Google Gemini CLI 会话（~/.gemini/tmp）
   all          跨客户端联合查询全部已安装数据源
 
@@ -658,7 +662,8 @@ WorkBuddy 专属选项:
   asq codex -g                       全局最近 20 条 Codex 会话（含 t3-cdx / or-cdx）
   asq claude -g -d today             今日活动的 Claude 会话（含 t3-cld / or-cld）
   asq codebuddy -g                   全部 CodeBuddy 会话（codebuddy + t3-cdb + or-cdb）
-  asq kimi -g                        全部 Kimi 会话（kimi + or-kim）
+  asq kimi -g                        全部 Kimi 会话（kimi + kimi-desktop + or-kim）
+  asq kimi-desktop -g                仅 Kimi Desktop 客户端会话
   asq agy -g                         全部 Antigravity 会话（antigravity + t3-agy + or-agy）
   asq t3 -g                          T3 Code 下全部会话
   asq orca -g                        Orca 客户端下全部会话（亦可写 asq or -g）

@@ -12,7 +12,8 @@ const (
 	SourceAgy         = "agy"         // query selector: antigravity + t3-agy + or-agy
 	SourceAntigravity = "antigravity" // native Antigravity CLI
 	SourceCodeBuddy   = "codebuddy"   // native CodeBuddy CLI (and family query selector)
-	SourceKimi        = "kimi"        // native Kimi Code CLI (and family query selector)
+	SourceKimi        = "kimi"         // native Kimi Code CLI (and family query selector)
+	SourceKimiDesktop = "kimi-desktop" // Kimi Desktop App (Daimon embedded runtime)
 	SourceGemini      = "gemini"
 
 	SourceT3       = "t3"     // query selector: all T3-managed sessions
@@ -49,7 +50,7 @@ func IsCodeBuddyFamily(src string) bool {
 }
 
 func IsKimiFamily(src string) bool {
-	return src == SourceKimi || src == SourceT3Kimi || src == SourceOrcaKimi
+	return src == SourceKimi || src == SourceKimiDesktop || src == SourceT3Kimi || src == SourceOrcaKimi
 }
 
 func IsT3Source(src string) bool {
@@ -174,6 +175,13 @@ func FormatListSessionID(id string, full bool) string {
 	}
 	if len(id) > 8 && strings.EqualFold(id[:8], "session_") {
 		rest := id[8:]
+		if len(rest) > 8 {
+			rest = rest[:8]
+		}
+		return rest
+	}
+	if len(id) > 5 && strings.EqualFold(id[:5], "conv-") {
+		rest := id[5:]
 		if len(rest) > 8 {
 			rest = rest[:8]
 		}

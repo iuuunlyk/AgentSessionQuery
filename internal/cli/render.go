@@ -329,6 +329,8 @@ type kimiJSONRow struct {
 	ReasoningTokens  int64   `json:"ReasoningTokens"`
 	Requests         int64   `json:"Requests"`
 	Turns            int64   `json:"Turns"`
+	IsSubagent       bool    `json:"IsSubagent"`
+	ParentSessionId  string  `json:"ParentSessionId,omitempty"`
 	TranscriptPath   string  `json:"TranscriptPath"`
 	ResumeCommand    *string `json:"ResumeCommand"`
 }
@@ -515,6 +517,8 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				ReasoningTokens:  s.Tokens.Reasoning,
 				Requests:         s.Requests,
 				Turns:            s.Turns,
+				IsSubagent:       s.IsSubagent,
+				ParentSessionId:  s.ParentSessionID,
 				TranscriptPath:   s.TranscriptPath,
 				ResumeCommand:    strPtrIf(s.ResumeCommand != "", s.ResumeCommand),
 			})
@@ -673,6 +677,9 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 		writeTokenTree(w, s.Tokens)
 		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
 		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
+		if s.ParentSessionID != "" {
+			fmt.Fprintf(w, "%-17s %s\n", "ParentSessionId:", s.ParentSessionID)
+		}
 		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
 		if s.ResumeCommand != "" {
 			fmt.Fprintf(w, "%-17s %s\n", "ResumeCommand:", s.ResumeCommand)
@@ -686,6 +693,9 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 		writeTokenTree(w, s.Tokens)
 		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
 		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
+		if s.ParentSessionID != "" {
+			fmt.Fprintf(w, "%-17s %s\n", "ParentSessionId:", s.ParentSessionID)
+		}
 		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
 	default: // workbuddy
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
@@ -727,9 +737,9 @@ type columnDef struct {
 	valueFn    func(s model.Session) string
 }
 
-func hasAnyHostedSession(sessions []model.Session) bool {
+func hasAnyNonDefaultSource(sessions []model.Session, defaultSource string) bool {
 	for _, s := range sessions {
-		if model.IsHostedSource(s.Source) {
+		if s.Source != defaultSource {
 			return true
 		}
 	}
@@ -821,7 +831,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 	switch {
 	case model.IsCodexFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source != model.SourceCodex || hasAnyHostedSession(sessions) {
+		if opts.Source != model.SourceCodex || hasAnyNonDefaultSource(sessions, model.SourceCodex) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols,
@@ -838,7 +848,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		return cols
 	case model.IsClaudeFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source != model.SourceClaude || hasAnyHostedSession(sessions) {
+		if opts.Source != model.SourceClaude || hasAnyNonDefaultSource(sessions, model.SourceClaude) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols,
@@ -898,7 +908,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		return cols
 	case model.IsCodeBuddyFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source != model.SourceCodeBuddy || hasAnyHostedSession(sessions) {
+		if opts.Source != model.SourceCodeBuddy || hasAnyNonDefaultSource(sessions, model.SourceCodeBuddy) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols,
@@ -930,7 +940,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		return cols
 	case model.IsKimiFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source != model.SourceKimi || hasAnyHostedSession(sessions) {
+		if opts.Source != model.SourceKimi || hasAnyNonDefaultSource(sessions, model.SourceKimi) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols,

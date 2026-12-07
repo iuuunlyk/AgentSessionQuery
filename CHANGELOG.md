@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### Added（新增）
+
+- Kimi Desktop 客户端会话与子智能体识别，来源标识为 `kimi-desktop`：
+  - `asq kimi-desktop`（兼容 `km-desk` / `kimi-app`）单独筛选桌面端任务，`asq kimi` 与 `asq all` 同步纳入并在列表显示 `Source` 列；
+  - 同步桌面端会话标题、运行状态与工作区路径，自动过滤标题生成辅助任务及已删残余记录；
+  - 独立列出非空子智能体并支持 `--main-only` 过滤，详情与 `-AsJson` 补充 `ParentSessionId` 与 `IsSubagent` 字段。
+
 ## [2.2.0] - 2026-12-03
 
 ### Added（新增）

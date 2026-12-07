@@ -2,7 +2,7 @@
 
 一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.2.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
-支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、T3 Code 与 Orca 运行态）、**Kimi Code**、**T3 Code**、**Orca** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
+支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、T3 Code 与 Orca 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
 ---
 
@@ -12,7 +12,7 @@
 - **百毫秒级增量查询**：首次扫描后，在 `~/.asq/cache.db` 按 `(文件路径, 修改时间, 文件大小)` 缓存单遍流式解析结果；日常查询只增量解析有变动的文件，全量跨源检索毫秒级返回。
 - **数据源严格只读**：绝不修改任何 AI 客户端的会话目录、JSONL 日志或 SQLite 数据库（全部以 `?mode=ro` 只读打开）；派生缓存独立存放在 `~/.asq/cache.db`，随时可用 `asq cache rebuild` 重建或直接删除。
 - **全来源覆盖与 T3 / Orca 归属识别**：
-  - 原生客户端：`codex`、`claude`、`workbuddy`、`codebuddy`、`antigravity`、`kimi`、`gemini`；
+  - 原生客户端：`codex`、`claude`、`workbuddy`、`codebuddy`、`antigravity`、`kimi`、`kimi-desktop`、`gemini`；
   - 宿主运行态（统一 `<2字母宿主>-<3字母CLI>` 规范）：通过只读关联 `~/.t3/userdata/statev2.sqlite` 与 `%APPDATA%\orca\agent-session-domain.db`，精准区分 **T3 Code**（`t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim`）与 **Orca**（`or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim`）会话归属并同步界面中文标题；支持 `asq t3`、`asq orca`（或 `asq or`）按宿主汇总、`asq all` 联合查询全部数据源，并对 CLI 旧别名（`t3-claude` / `t3-codex` / `t3-cb` / `orca-*`）保持向后兼容。
   - 被宿主接管（`adopted`）的历史会话按最新接管宿主归属列表一行（避免重复 SessionId 与 Token 割裂），并在 `-s` / `-c` 详情与 `-AsJson` 中通过 `AdoptedFrom` 保留接管前身记录。
 - **口径精确且一致**：
@@ -31,7 +31,7 @@
 flowchart LR
     U["用户终端<br/>asq <来源> [选项]"] --> CLI["CLI 入口与参数校验<br/>(cmd/asq + internal/cli)"]
     CLI --> ADP["多源并发只读采集<br/>(internal/adapter/*)"]
-    ADP -->|只读扫描| SRC["本机各客户端数据目录<br/>~/.codex · ~/.claude · ~/.workbuddy · ~/.codebuddy<br/>~/.kimi-code · ~/.gemini · ~/.t3/userdata · %APPDATA%/orca"]
+    ADP -->|只读扫描| SRC["本机各客户端数据目录<br/>~/.codex · ~/.claude · ~/.workbuddy · ~/.codebuddy<br/>~/.kimi-code · %APPDATA%/kimi-desktop · ~/.gemini · ~/.t3/userdata · %APPDATA%/orca"]
     ADP <-->|"(path, mtime, size) 指纹比对"| CACHE[("本地派生增量缓存<br/>~/.asq/cache.db (SQLite WAL)")]
     ADP --> Q["统一查询内核 FilterAndSort<br/>(internal/index)"]
     Q --> OUT["输出渲染<br/>表格视图 / -c -s 详情 / -AsJson"]
@@ -57,7 +57,8 @@ flowchart LR
 | `asq codebuddy` | 全部 CodeBuddy 会话（原生 + T3 + Orca） | `codebuddy` / `t3-cdb` / `or-cdb` | `~/.codebuddy/projects/**/*.jsonl` |
 | `asq agy` | 全部 Antigravity 会话（原生 + T3 + Orca） | `antigravity` / `t3-agy` / `or-agy` | `~/.gemini/antigravity-cli` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
 | `asq antigravity` | 仅原生独立 Antigravity CLI 会话 | `antigravity` | `~/.gemini/antigravity-cli`（排除 T3 / Orca 托管会话） |
-| `asq kimi` | 全部 Kimi Code 会话（原生 + T3 + Orca） | `kimi` / `t3-kim` / `or-kim` | `~/.kimi-code/sessions/*/*/state.json` + `agents/*/wire.jsonl` |
+| `asq kimi` | 全部 Kimi 会话（CLI + Desktop + T3 + Orca） | `kimi` / `kimi-desktop` / `t3-kim` / `or-kim` | `~/.kimi-code` + `%APPDATA%\kimi-desktop\daimon-share\daimon` |
+| `asq kimi-desktop` | 仅 Kimi Desktop 客户端会话（含子智能体） | `kimi-desktop` | `%APPDATA%\kimi-desktop\daimon-share\daimon` + `hosted-logical\conversations.sqlite` |
 | `asq gemini` | Google Gemini CLI 会话 | `gemini` | `~/.gemini/tmp/*/chats/session-*.json` |
 | `asq t3` | **T3 Code 下全部会话**（不限智能体/模型） | `t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim` | `~/.t3/userdata/statev2.sqlite` + 对应 provider 目录 |
 | `asq t3-<cli>` | 仅 T3 Code 下指定 CLI（`cld`/`cdx`/`cdb`/`agy`/`kim`） | `t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim` | 对应数据源目录（兼容 `t3-claude` / `t3-codex` / `t3-cb` 旧写法） |
@@ -65,7 +66,7 @@ flowchart LR
 | `asq or-<cli>` | 仅 Orca 下指定 CLI（`cld`/`cdx`/`cdb`/`agy`/`kim`） | `or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim` | 对应数据源目录（兼容 `orca-claude` / `orca-cb` 等别名） |
 | `asq all` | 跨客户端联合查询全部已安装数据源 | 上述全部规范来源名 | 并发扫描全部已安装数据源 |
 
-> 注：`asq codex`、`asq claude`、`asq codebuddy` 与 `asq kimi` 采用家族视图——当结果中存在对应 `t3-*` 或 `or-*` 托管会话时，表格首列会自动显示 `Source` 列区分来源；若全是原生会话则保持紧凑布局。
+> 注：`asq codex`、`asq claude`、`asq codebuddy` 与 `asq kimi` 采用家族视图——当结果中存在非原生来源（如 `kimi-desktop`、`t3-*` 或 `or-*`）会话时，表格首列会自动显示 `Source` 列区分来源；若全是原生 CLI 会话则保持紧凑布局。
 
 ### CLI 来源简写规范表
 
@@ -75,7 +76,7 @@ flowchart LR
 | OpenAI Codex | `codex` | `cdx` | `t3-cdx` | `or-cdx` |
 | CodeBuddy | `codebuddy` | `cdb` | `t3-cdb` | `or-cdb` |
 | Antigravity | `antigravity` | `agy` | `t3-agy` | `or-agy` |
-| Kimi Code | `kimi` | `kim` | `t3-kim` | `or-kim` |
+| Kimi Code / Desktop | `kimi` / `kimi-desktop` | `kim` | `t3-kim` | `or-kim` |
 | Gemini CLI | `gemini` | `gem` | — | — |
 | WorkBuddy | `workbuddy` | `wkb` | — | — |
 

@@ -97,11 +97,11 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		sourceFilter = func(s string) bool { return s == model.SourceT3CB }
 		emptyTargetLabel = "T3 Code (CodeBuddy)"
 	case model.SourceT3Kimi:
-		targetAdapters = []adapter.Adapter{kimi.New()}
+		targetAdapters = []adapter.Adapter{kimi.NewCLIOnly()}
 		sourceFilter = func(s string) bool { return s == model.SourceT3Kimi }
 		emptyTargetLabel = "T3 Code (Kimi)"
 	case model.SourceT3:
-		targetAdapters = []adapter.Adapter{agy.NewT3Only(), claude.New(), codex.New(), codebuddy.New(), kimi.New()}
+		targetAdapters = []adapter.Adapter{agy.NewT3Only(), claude.New(), codex.New(), codebuddy.New(), kimi.NewCLIOnly()}
 		sourceFilter = model.IsT3Source
 		emptyTargetLabel = "T3 Code"
 	case model.SourceOrcaAgy:
@@ -121,15 +121,19 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		sourceFilter = func(s string) bool { return s == model.SourceOrcaCB }
 		emptyTargetLabel = "Orca (CodeBuddy)"
 	case model.SourceOrcaKimi:
-		targetAdapters = []adapter.Adapter{kimi.New()}
+		targetAdapters = []adapter.Adapter{kimi.NewCLIOnly()}
 		sourceFilter = func(s string) bool { return s == model.SourceOrcaKimi }
 		emptyTargetLabel = "Orca (Kimi)"
 	case model.SourceOrca:
-		targetAdapters = []adapter.Adapter{agy.NewOrcaOnly(), claude.New(), codex.New(), codebuddy.New(), kimi.New()}
+		targetAdapters = []adapter.Adapter{agy.NewOrcaOnly(), claude.New(), codex.New(), codebuddy.New(), kimi.NewCLIOnly()}
 		sourceFilter = model.IsOrcaSource
 		emptyTargetLabel = "Orca"
 	case model.SourceKimi:
 		targetAdapters = []adapter.Adapter{kimi.New()}
+	case model.SourceKimiDesktop:
+		targetAdapters = []adapter.Adapter{kimi.NewDesktopOnly()}
+		sourceFilter = func(s string) bool { return s == model.SourceKimiDesktop }
+		emptyTargetLabel = "Kimi Desktop"
 	case model.SourceGemini:
 		targetAdapters = []adapter.Adapter{gemini.New()}
 	case model.SourceAll:

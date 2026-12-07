@@ -388,3 +388,184 @@ func TestOrcaAntigravitySplitFromNative(t *testing.T) {
 		t.Fatalf("expected only or-agy row, got: %s", out.String())
 	}
 }
+
+func TestKimiDesktopAdapterDBMetaCompatAndSubagents(t *testing.T) {
+	base := t.TempDir()
+	desktopRoot := filepath.Join(base, "kimi-desktop")
+	daimonDir := filepath.Join(desktopRoot, "daimon-share", "daimon")
+	kimiHome := filepath.Join(daimonDir, "runtime", "kimi-code", "home")
+	sessionsDir := filepath.Join(kimiHome, "sessions")
+
+	// 1) kimi-code-v2 session (int64 ms, no title in state.json, input[] prompt, 1 subagent)
+	v2ConvDir := filepath.Join(sessionsDir, "wd_token-dashboard", "conv-8486cdfdb3c9cde053bb877e")
+	// 2) legacy v1 session (ISO string timestamps, workDir, <meta> prefix, "New conversation" in DB)
+	v1ConvDir := filepath.Join(sessionsDir, "wd_legacy", "conv-ba84e1d70dde76d784d9446d")
+	// 3) orphan conv-* directory NOT in conversations.sqlite (must be filtered out when DB is present)
+	orphanDir := filepath.Join(sessionsDir, "wd_orphan", "conv-0a2a184717bcafd661cc8575")
+	// 4) ctitle-* helper session (must ALWAYS be filtered out)
+	ctitleDir := filepath.Join(sessionsDir, "wd_token-dashboard", "ctitle-01a245ab-0d98-7f0a-a691-cd08a6612c22")
+
+	for _, d := range []string{
+		filepath.Join(v2ConvDir, "agents", "main"),
+		filepath.Join(v2ConvDir, "agents", "agent-0"),
+		filepath.Join(v1ConvDir, "agents", "main"),
+		filepath.Join(orphanDir, "agents", "main"),
+		filepath.Join(ctitleDir, "agents", "main"),
+		filepath.Join(daimonDir, "agents", "main", "sessions", "hosted-logical"),
+		filepath.Join(desktopRoot, "kimi-agent"),
+	} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", d, err)
+		}
+	}
+
+	// Seed conversations.sqlite
+	convDBPath := filepath.Join(daimonDir, "agents", "main", "sessions", "hosted-logical", "conversations.sqlite")
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(convDBPath))
+	if err != nil {
+		t.Fatalf("open conv sqlite: %v", err)
+	}
+	_, err = db.Exec(`
+		CREATE TABLE conversations (
+			agent_id TEXT NOT NULL,
+			conversation_key TEXT NOT NULL,
+			session_key TEXT NOT NULL,
+			conversation_id TEXT NOT NULL,
+			kernel_type TEXT,
+			kernel_session_id TEXT,
+			workspace_path TEXT,
+			extra_json TEXT,
+			title TEXT NOT NULL,
+			title_status TEXT NOT NULL,
+			first_user_text TEXT,
+			updated_at_ms INTEGER NOT NULL
+		);
+		INSERT INTO conversations VALUES
+			('main', 'agent:main:main:conversation:a056f1ca-2275-4e50-993e-459d4e6b0919', 'agent:main:main', 'a056f1ca-2275-4e50-993e-459d4e6b0919', 'kimi-code-v2', 'conv-8486cdfdb3c9cde053bb877e', 'D:\git_my_project\token-dashboard', '{"runtimePreferences":{"modelAlias":"k3-agent"}}', '解析 token-dashboard 仓库', 'generated', '解析仓库', 1796476908715),
+			('main', 'agent:main:main:conversation:c91c5d1e-9ef6-41ae-9533-0062ef9b7cd8', 'agent:main:main', 'c91c5d1e-9ef6-41ae-9533-0062ef9b7cd8', 'kimi-code', 'conv-ba84e1d70dde76d784d9446d', '', '{"runtimePreferences":{"modelAlias":"k3-agent"}}', 'New conversation', 'failed', '比较两个技能有什么区别？', 1784607910442);
+	`)
+	_ = db.Close()
+	if err != nil {
+		t.Fatalf("seed conv sqlite: %v", err)
+	}
+
+	// Seed kimi-agent/conversation-statuses.json
+	if err := os.WriteFile(
+		filepath.Join(desktopRoot, "kimi-agent", "conversation-statuses.json"),
+		[]byte(`{"agent:main:main:conversation:a056f1ca-2275-4e50-993e-459d4e6b0919":"completed","agent:main:main:conversation:c91c5d1e-9ef6-41ae-9533-0062ef9b7cd8":"failed"}`),
+		0o644,
+	); err != nil {
+		t.Fatalf("write statuses: %v", err)
+	}
+
+	// v2 state + main wire + agent-0 subagent wire
+	v2State := `{"id":"conv-8486cdfdb3c9cde053bb877e","version":2,"cwd":"D:/git_my_project/token-dashboard","custom":{"sessionKind":"conversation","conversationKey":"agent:main:main:conversation:a056f1ca-2275-4e50-993e-459d4e6b0919"},"lastTurnReason":"completed","createdAt":1796465166427,"updatedAt":1796476908713}`
+	v2Wire := strings.Join([]string{
+		`{"type":"turn.prompt","input":[{"type":"text","text":"<meta awareness=\"low\" timestamp=\"2026-12-05 18:06\" />\n解析当前仓库结构"}],"time":1796465167000}`,
+		`{"type":"usage.record","model":"k3-agent","usage":{"inputOther":1000,"output":250,"inputCacheRead":4000,"inputCacheCreation":100},"usageScope":"turn","time":1796476908000}`,
+		`{"type":"turn.ended","reason":"completed","time":1796476908713}`,
+	}, "\n")
+	v2SubWire := strings.Join([]string{
+		`{"type":"turn.prompt","input":[{"type":"text","text":"子任务：检查目录结构"}],"time":1796465200000}`,
+		`{"type":"usage.record","model":"k3-agent","usage":{"inputOther":500,"output":100,"inputCacheRead":2000,"inputCacheCreation":0},"usageScope":"turn","time":1796465205000}`,
+	}, "\n")
+	if err := os.WriteFile(filepath.Join(v2ConvDir, "state.json"), []byte(v2State), 0o644); err != nil {
+		t.Fatalf("write v2 state: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(v2ConvDir, "agents", "main", "wire.jsonl"), []byte(v2Wire), 0o644); err != nil {
+		t.Fatalf("write v2 wire: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(v2ConvDir, "agents", "agent-0", "wire.jsonl"), []byte(v2SubWire), 0o644); err != nil {
+		t.Fatalf("write v2 sub wire: %v", err)
+	}
+
+	// v1 legacy state (no id, ISO timestamps, workDir, <meta> prefix in title) + wire
+	v1State := `{"createdAt":"2026-07-21T04:24:44.172Z","updatedAt":"2026-07-21T04:24:45.452Z","title":"<meta awareness=\"low\" timestamp=\"2026-07-21 12:24\" /> 比较两个技能有什么区别？","workDir":"C:/Users/demo/workspace","custom":{"sessionKind":"conversation","conversationKey":"agent:main:main:conversation:c91c5d1e-9ef6-41ae-9533-0062ef9b7cd8"}}`
+	v1Wire := `{"type":"turn.prompt","input":[{"type":"text","text":"<meta awareness=\"low\" timestamp=\"2026-07-21 12:24\" />\n比较两个技能有什么区别？"}],"time":1784607885000}`
+	if err := os.WriteFile(filepath.Join(v1ConvDir, "state.json"), []byte(v1State), 0o644); err != nil {
+		t.Fatalf("write v1 state: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(v1ConvDir, "agents", "main", "wire.jsonl"), []byte(v1Wire), 0o644); err != nil {
+		t.Fatalf("write v1 wire: %v", err)
+	}
+
+	// Orphan + ctitle
+	if err := os.WriteFile(filepath.Join(orphanDir, "state.json"), []byte(`{"id":"conv-0a2a184717bcafd661cc8575","workDir":"C:/Users/demo","title":"已删除孤儿","updatedAt":1790000000000}`), 0o644); err != nil {
+		t.Fatalf("write orphan state: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(ctitleDir, "state.json"), []byte(`{"createdAt":"2026-12-05T10:00:00Z","updatedAt":"2026-12-05T10:00:01Z","title":"Generate a concise title","custom":{"sessionKind":"conversation-title"}}`), 0o644); err != nil {
+		t.Fatalf("write ctitle state: %v", err)
+	}
+
+	cachePath := filepath.Join(t.TempDir(), "kimi_desktop_cache.db")
+	var out, errBuf bytes.Buffer
+
+	// Full kimi-desktop query (should return v2 + v2/agent-0 + v1 = 3 rows; orphan & ctitle excluded)
+	code := Run([]string{"kimi-desktop", "-RootPath", desktopRoot, "-Global", "-AsJson", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("kimi-desktop exit=%d stderr=%s stdout=%s", code, errBuf.String(), out.String())
+	}
+	rows := indexBySessionID(parseJSONArrayOrObject(t, out.Bytes()))
+	if len(rows) != 3 {
+		t.Fatalf("expected 3 kimi-desktop rows (2 main + 1 subagent), got %d:\n%s", len(rows), out.String())
+	}
+
+	rV2 := rows["conv-8486cdfdb3c9cde053bb877e"]
+	assertFieldEqual(t, "kd-v2", "8486cdfd", "Source", "kimi-desktop", rV2["Source"])
+	assertFieldEqual(t, "kd-v2", "8486cdfd", "Title", "解析 token-dashboard 仓库", rV2["Title"])
+	assertFieldEqual(t, "kd-v2", "8486cdfd", "Model", "k3-agent", rV2["Model"])
+	assertFieldEqual(t, "kd-v2", "8486cdfd", "Status", "completed", rV2["Status"])
+	assertFieldEqual(t, "kd-v2", "8486cdfd", "Tokens", float64(5350), rV2["Tokens"])
+	assertFieldEqual(t, "kd-v2", "8486cdfd", "IsSubagent", false, rV2["IsSubagent"])
+	if rV2["ResumeCommand"] != nil {
+		t.Errorf("kimi-desktop ResumeCommand should be nil, got %#v", rV2["ResumeCommand"])
+	}
+
+	rSub := rows["agent-0-8486cdfdb3c9cde053bb877e"]
+	if rSub == nil {
+		t.Fatalf("missing subagent row agent-0-8486cdfdb3c9cde053bb877e in: %s", out.String())
+	}
+	assertFieldEqual(t, "kd-sub", "ag-0-8486", "Source", "kimi-desktop", rSub["Source"])
+	assertFieldEqual(t, "kd-sub", "ag-0-8486", "IsSubagent", true, rSub["IsSubagent"])
+	assertFieldEqual(t, "kd-sub", "ag-0-8486", "ParentSessionId", "conv-8486cdfdb3c9cde053bb877e", rSub["ParentSessionId"])
+	assertFieldEqual(t, "kd-sub", "ag-0-8486", "Title", "子任务：检查目录结构", rSub["Title"])
+	assertFieldEqual(t, "kd-sub", "ag-0-8486", "Tokens", float64(2600), rSub["Tokens"])
+
+	rV1 := rows["conv-ba84e1d70dde76d784d9446d"]
+	assertFieldEqual(t, "kd-v1", "ba84e1d7", "Source", "kimi-desktop", rV1["Source"])
+	assertFieldEqual(t, "kd-v1", "ba84e1d7", "Title", "比较两个技能有什么区别？", rV1["Title"])
+	assertFieldEqual(t, "kd-v1", "ba84e1d7", "WorkspacePath", `C:\Users\demo\workspace`, rV1["WorkspacePath"])
+	assertFieldEqual(t, "kd-v1", "ba84e1d7", "Status", "failed", rV1["Status"])
+	assertFieldEqual(t, "kd-v1", "ba84e1d7", "Model", "k3-agent", rV1["Model"])
+
+	// --main-only hides the subagent
+	out.Reset()
+	code = Run([]string{"kimi-desktop", "-RootPath", desktopRoot, "-Global", "--main-only", "-AsJson", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("kimi-desktop --main-only exit=%d stderr=%s", code, errBuf.String())
+	}
+	mainRows := parseJSONArrayOrObject(t, out.Bytes())
+	if len(mainRows) != 2 {
+		t.Fatalf("expected 2 main rows with --main-only, got %d: %s", len(mainRows), out.String())
+	}
+
+	// Table view strips conv- prefix and uses ag-0-8486 short ID; detail -s lookup by short ID works
+	out.Reset()
+	code = Run([]string{"kimi", "-RootPath", desktopRoot, "-Global", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), "8486cdfd") || !strings.Contains(out.String(), "ag-0-8486") || !strings.Contains(out.String(), "kimi-desktop") {
+		t.Fatalf("kimi table output unexpected (code=%d):\n%s", code, out.String())
+	}
+	out.Reset()
+	code = Run([]string{"kimi-desktop", "-RootPath", desktopRoot, "-s", "ag-0-8486", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 || !strings.Contains(out.String(), "ParentSessionId:") || !strings.Contains(out.String(), "conv-8486cdfdb3c9cde053bb877e") {
+		t.Fatalf("detail -s ag-0-8486 failed (code=%d):\n%s", code, out.String())
+	}
+
+	// Verify aliases
+	for _, al := range []string{"kimi-desktop", "km-desk", "kimi-desk", "kimi-app"} {
+		opts, err := ParseArgs([]string{al, "-g"}, time.Now())
+		if err != nil || opts.Source != "kimi-desktop" {
+			t.Fatalf("ParseArgs(%s) want kimi-desktop, got %q (err=%v)", al, opts.Source, err)
+		}
+	}
+}

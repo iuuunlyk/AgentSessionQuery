@@ -368,7 +368,7 @@ func TestOptionalColumnsAcrossAllSources(t *testing.T) {
 		model.SourceWorkBuddy,
 		model.SourceCodeBuddy, model.SourceT3CB, model.SourceOrcaCB,
 		model.SourceAgy, model.SourceAntigravity, model.SourceT3Agy, model.SourceOrcaAgy,
-		model.SourceKimi, model.SourceT3Kimi, model.SourceOrcaKimi,
+		model.SourceKimi, model.SourceKimiDesktop, model.SourceT3Kimi, model.SourceOrcaKimi,
 		model.SourceGemini,
 	}
 	for _, src := range allSources {
