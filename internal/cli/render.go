@@ -187,6 +187,7 @@ type codexJSONRow struct {
 	Lane             string  `json:"Lane"`
 	SessionId        string  `json:"SessionId"`
 	Title            *string `json:"Title"`
+	NativeTitle      string  `json:"NativeTitle,omitempty"`
 	ThreadName       *string `json:"ThreadName"`
 	LastActivity     string  `json:"LastActivity"`
 	WorkspacePath    string  `json:"WorkspacePath"`
@@ -209,6 +210,7 @@ type claudeJSONRow struct {
 	Host             string  `json:"Host"`
 	SessionId        string  `json:"SessionId"`
 	Title            *string `json:"Title"`
+	NativeTitle      string  `json:"NativeTitle,omitempty"`
 	WorkspacePath    string  `json:"WorkspacePath"`
 	GitBranch        *string `json:"GitBranch"`
 	Mode             *string `json:"Mode"`
@@ -234,6 +236,7 @@ type workbuddyJSONRow struct {
 	SessionId        string   `json:"SessionId"`
 	Type             string   `json:"Type"`
 	Title            string   `json:"Title"`
+	NativeTitle      string   `json:"NativeTitle,omitempty"`
 	WorkspacePath    string   `json:"WorkspacePath"`
 	Model            *string  `json:"Model"`
 	Tokens           int64    `json:"Tokens"`
@@ -260,6 +263,7 @@ type agyJSONRow struct {
 	Host             string  `json:"Host"`
 	SessionId        string  `json:"SessionId"`
 	Title            string  `json:"Title"`
+	NativeTitle      string  `json:"NativeTitle,omitempty"`
 	WorkspacePath    string  `json:"WorkspacePath"`
 	Model            *string `json:"Model"`
 	Status           string  `json:"Status"`
@@ -284,6 +288,7 @@ type codebuddyJSONRow struct {
 	Host             string   `json:"Host"`
 	SessionId        string   `json:"SessionId"`
 	Title            string   `json:"Title"`
+	NativeTitle      string   `json:"NativeTitle,omitempty"`
 	WorkspacePath    string   `json:"WorkspacePath"`
 	Model            *string  `json:"Model"`
 	Status           string   `json:"Status"`
@@ -309,6 +314,7 @@ type geminiJSONRow struct {
 	Host             string  `json:"Host"`
 	SessionId        string  `json:"SessionId"`
 	Title            string  `json:"Title"`
+	NativeTitle      string  `json:"NativeTitle,omitempty"`
 	WorkspacePath    string  `json:"WorkspacePath"`
 	Model            *string `json:"Model"`
 	LastActivity     string  `json:"LastActivity"`
@@ -330,6 +336,7 @@ type kimiJSONRow struct {
 	Host             string  `json:"Host"`
 	SessionId        string  `json:"SessionId"`
 	Title            string  `json:"Title"`
+	NativeTitle      string  `json:"NativeTitle,omitempty"`
 	WorkspacePath    string  `json:"WorkspacePath"`
 	Model            *string `json:"Model"`
 	Status           string  `json:"Status"`
@@ -355,6 +362,7 @@ type allJSONRow struct {
 	Host             string   `json:"Host"`
 	SessionId        string   `json:"SessionId"`
 	Title            string   `json:"Title"`
+	NativeTitle      string   `json:"NativeTitle,omitempty"`
 	WorkspacePath    string   `json:"WorkspacePath"`
 	Model            string   `json:"Model"`
 	LastActivity     string   `json:"LastActivity"`
@@ -389,6 +397,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Lane:             s.Lane,
 				SessionId:        s.SessionID,
 				Title:            strPtrIf(s.HasTitle, s.Title),
+				NativeTitle:      s.NativeTitle,
 				ThreadName:       strPtrIf(s.HasThreadName, s.ThreadName),
 				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
 				WorkspacePath:    s.WorkspacePath,
@@ -415,6 +424,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            strPtrIf(s.HasTitle, s.Title),
+				NativeTitle:      s.NativeTitle,
 				WorkspacePath:    s.WorkspacePath,
 				GitBranch:        strPtrIf(s.HasGitBranch, s.GitBranch),
 				Mode:             strPtrIf(s.HasMode, s.Mode),
@@ -444,6 +454,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				SessionId:        s.SessionID,
 				Type:             s.Type,
 				Title:            s.Title,
+				NativeTitle:      s.NativeTitle,
 				WorkspacePath:    s.WorkspacePath,
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Tokens:           s.Tokens.Total,
@@ -474,6 +485,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
+				NativeTitle:      s.NativeTitle,
 				WorkspacePath:    s.WorkspacePath,
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
@@ -502,6 +514,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
+				NativeTitle:      s.NativeTitle,
 				WorkspacePath:    s.WorkspacePath,
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
@@ -532,6 +545,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
+				NativeTitle:      s.NativeTitle,
 				WorkspacePath:    s.WorkspacePath,
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
@@ -560,6 +574,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
+				NativeTitle:      s.NativeTitle,
 				WorkspacePath:    s.WorkspacePath,
 				Model:            strPtrIf(s.HasModel, s.Model),
 				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
@@ -585,6 +600,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Host:             model.SessionHost(s),
 				SessionId:        s.SessionID,
 				Title:            s.Title,
+				NativeTitle:      s.NativeTitle,
 				WorkspacePath:    s.WorkspacePath,
 				Model:            s.Model,
 				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
@@ -616,7 +632,14 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 
 // ---------- Detail Rendering (-s / -c) ----------
 
-func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
+func writeTitleLines(w io.Writer, s model.Session, showNativeTitle bool) {
+	fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+	if strings.TrimSpace(s.NativeTitle) != "" && (showNativeTitle || s.NativeTitle != s.Title) {
+		fmt.Fprintf(w, "%-17s %s\n", "NativeTitle:", s.NativeTitle)
+	}
+}
+
+func writeDetailItem(w io.Writer, s model.Session, showSource, showNativeTitle bool) {
 	fmt.Fprintln(w, strings.Repeat("-", 80))
 	if showSource || model.IsAgyFamily(s.Source) || model.IsHostedSource(s.Source) || s.Source == model.SourceKimiDesktop {
 		fmt.Fprintf(w, "%-17s %s\n", "Source:", s.Source)
@@ -629,7 +652,7 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 		fmt.Fprintf(w, "%-17s %s\n", "Lane:", s.Lane)
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
 		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+		writeTitleLines(w, s, showNativeTitle)
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
 		if strings.TrimSpace(s.Status) != "" {
@@ -642,7 +665,7 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 	case model.IsClaudeFamily(s.Source):
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
 		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+		writeTitleLines(w, s, showNativeTitle)
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "RoutingName:", s.RoutingName)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
@@ -664,7 +687,7 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 	case model.IsAgyFamily(s.Source):
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
 		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+		writeTitleLines(w, s, showNativeTitle)
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
 		fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
@@ -678,7 +701,7 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 	case model.IsCodeBuddyFamily(s.Source):
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
 		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+		writeTitleLines(w, s, showNativeTitle)
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
 		if strings.TrimSpace(s.Status) != "" {
@@ -700,7 +723,7 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 	case model.IsKimiFamily(s.Source):
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
 		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+		writeTitleLines(w, s, showNativeTitle)
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
 		if strings.TrimSpace(s.Status) != "" {
@@ -719,7 +742,7 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 	case s.Source == model.SourceGemini:
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
 		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+		writeTitleLines(w, s, showNativeTitle)
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
 		writeTokenTree(w, s.Tokens)
@@ -733,7 +756,7 @@ func writeDetailItem(w io.Writer, s model.Session, showSource bool) {
 		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
 		fmt.Fprintf(w, "%-17s %s\n", "Type:", s.Type)
 		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+		writeTitleLines(w, s, showNativeTitle)
 		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
 		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
 		writeTokenTree(w, s.Tokens)
@@ -833,6 +856,23 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		mode:       "end",
 		valueFn:    func(s model.Session) string { return FormatIntComma(s.Requests) },
 	}
+	appendTitleCols := func(cols []columnDef) []columnDef {
+		cols = append(cols, titleCol)
+		if opts.NativeTitle {
+			cols = append(cols, columnDef{
+				header:   "NativeTitle",
+				maxWidth: 32,
+				mode:     "end",
+				valueFn: func(s model.Session) string {
+					if strings.TrimSpace(s.NativeTitle) == "" {
+						return "-"
+					}
+					return s.NativeTitle
+				},
+			})
+		}
+		return cols
+	}
 	appendTurnReq := func(cols []columnDef) []columnDef {
 		if opts.Turns {
 			cols = append(cols, turnsCol)
@@ -870,9 +910,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			columnDef{header: "Lane", fixedWidth: 5, mode: "end", valueFn: func(s model.Session) string { return s.Lane }},
 			sidCol,
 			timeFullCol,
-			titleCol,
-			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
 		)
+		cols = appendTitleCols(cols)
+		cols = append(cols, columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }})
 		cols = appendStatus(cols, 0, 10)
 		cols = append(cols, tokensCol)
 		cols = appendTurnReq(cols)
@@ -883,12 +923,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		if opts.Source != model.SourceClaude || hasAnyNonDefaultSource(sessions, model.SourceClaude) {
 			cols = append(cols, sourceCol)
 		}
-		cols = append(cols,
-			sidCol,
-			timeFullCol,
-			titleCol,
-			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-		)
+		cols = append(cols, sidCol, timeFullCol)
+		cols = appendTitleCols(cols)
+		cols = append(cols, columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }})
 		cols = appendStatus(cols, 0, 10)
 		cols = append(cols, tokensCol)
 		cols = appendTurnReq(cols)
@@ -899,9 +936,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 			{header: "Type", fixedWidth: 5, mode: "end", valueFn: func(s model.Session) string { return s.Type }},
 			sidCol,
 			timeFullCol,
-			titleCol,
-			{header: "Model", maxWidth: 20, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
 		}
+		cols = appendTitleCols(cols)
+		cols = append(cols, columnDef{header: "Model", maxWidth: 20, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }})
 		cols = appendStatus(cols, 10, 0)
 		if opts.Tokens {
 			cols = append(cols, tokensCol)
@@ -926,13 +963,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		cols = append(cols, wsCol)
 		return cols
 	case model.IsAgyFamily(opts.Source):
-		cols := []columnDef{
-			sourceCol,
-			sidCol,
-			timeFullCol,
-			titleCol,
-			{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-		}
+		cols := []columnDef{sourceCol, sidCol, timeFullCol}
+		cols = appendTitleCols(cols)
+		cols = append(cols, columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }})
 		cols = appendStatus(cols, 0, 10)
 		cols = append(cols, tokensCol)
 		cols = appendTurnReq(cols)
@@ -943,12 +976,9 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		if opts.Source != model.SourceCodeBuddy || hasAnyNonDefaultSource(sessions, model.SourceCodeBuddy) {
 			cols = append(cols, sourceCol)
 		}
-		cols = append(cols,
-			sidCol,
-			timeFullCol,
-			titleCol,
-			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-		)
+		cols = append(cols, sidCol, timeFullCol)
+		cols = appendTitleCols(cols)
+		cols = append(cols, columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }})
 		cols = appendStatus(cols, 0, 10)
 		cols = append(cols, tokensCol)
 		if opts.Credits {
@@ -975,37 +1005,27 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		if opts.Source != model.SourceKimi || hasAnyNonDefaultSource(sessions, model.SourceKimi) {
 			cols = append(cols, sourceCol)
 		}
-		cols = append(cols,
-			sidCol,
-			timeFullCol,
-			titleCol,
-			columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-		)
+		cols = append(cols, sidCol, timeFullCol)
+		cols = appendTitleCols(cols)
+		cols = append(cols, columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }})
 		cols = appendStatus(cols, 0, 10)
 		cols = append(cols, tokensCol)
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
 	case opts.Source == model.SourceGemini:
-		cols := []columnDef{
-			sidCol,
-			timeFullCol,
-			titleCol,
-			{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-		}
+		cols := []columnDef{sidCol, timeFullCol}
+		cols = appendTitleCols(cols)
+		cols = append(cols, columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }})
 		cols = appendStatus(cols, 0, 10)
 		cols = append(cols, tokensCol)
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
 	default: // all & t3 (unified cross-source table)
-		cols := []columnDef{
-			sourceCol,
-			sidCol,
-			timeFullCol,
-			titleCol,
-			{header: "Model", maxWidth: 22, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }},
-		}
+		cols := []columnDef{sourceCol, sidCol, timeFullCol}
+		cols = appendTitleCols(cols)
+		cols = append(cols, columnDef{header: "Model", maxWidth: 22, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }})
 		cols = appendStatus(cols, 0, 10)
 		cols = append(cols, tokensCol)
 		if opts.Credits {

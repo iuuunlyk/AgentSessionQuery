@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
@@ -514,7 +515,7 @@ func buildSubagentSessionID(parentID, subDirName string) string {
 	return "agent-" + subTag + "-" + parentHex
 }
 
-func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.Index, orcaIdx *orcameta.Index) ([]model.Session, int, int) {
+func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.Index, orcaIdx *orcameta.Index, miraIdx *mirameta.Index) ([]model.Session, int, int) {
 	sessionsRoot := filepath.Join(root.kimiHome, "sessions")
 	if !isDir(sessionsRoot) {
 		if opts.RootPath == "" {
@@ -656,6 +657,10 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 		}
 
 		hasTitle := title != ""
+		nativeTitle := ""
+		if !root.isDesktop && hasTitle {
+			nativeTitle = title
+		}
 		if !hasTitle {
 			title = "(无标题会话)"
 		}
@@ -694,14 +699,20 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 		} else {
 			hm := adapter.ResolveHostedMeta(
 				"kimi", sid, "", false,
-				model.SourceKimi, model.SourceT3Kimi, model.SourceOrcaKimi,
-				t3Idx, orcaIdx,
+				model.SourceKimi, model.SourceT3Kimi, model.SourceOrcaKimi, model.SourceMiraKimi,
+				t3Idx, orcaIdx, miraIdx,
 			)
 			src = hm.Source
 			adoptedFrom = hm.AdoptedFrom
 			if hm.Title != "" {
 				title = hm.Title
 				hasTitle = true
+			} else if !hasTitle && hm.FallbackTitle != "" {
+				title = hm.FallbackTitle
+				hasTitle = true
+			}
+			if wsPath == "" && hm.Workdir != "" {
+				wsPath = model.NormalizeWindowsPath(hm.Workdir)
 			}
 			if hm.Status == "running" || (status == "" && hm.Status != "") {
 				status = hm.Status
@@ -713,6 +724,7 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 			Source:         src,
 			SessionID:      sid,
 			Title:          title,
+			NativeTitle:    nativeTitle,
 			HasTitle:       hasTitle,
 			WorkspacePath:  wsPath,
 			LastActivity:   lastActivity,
@@ -812,17 +824,19 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 
 	var t3Idx *t3meta.Index
 	var orcaIdx *orcameta.Index
+	var miraIdx *mirameta.Index
 	needHostedMeta := a.mode != model.SourceKimiDesktop
 	if needHostedMeta {
 		metaHint := roots[0].kimiHome
 		t3Idx = t3meta.Load(opts.RootPath == "", metaHint)
 		orcaIdx = orcameta.Load(opts.RootPath == "", metaHint)
+		miraIdx = mirameta.Load(opts.RootPath == "", metaHint)
 	}
 
 	var allRecords []model.Session
 	var totalHits, totalUpdated int
 	for _, root := range roots {
-		recs, hits, updated := collectRoot(root, opts, t3Idx, orcaIdx)
+		recs, hits, updated := collectRoot(root, opts, t3Idx, orcaIdx, miraIdx)
 		allRecords = append(allRecords, recs...)
 		totalHits += hits
 		totalUpdated += updated

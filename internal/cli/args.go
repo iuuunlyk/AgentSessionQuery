@@ -12,7 +12,7 @@ import (
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
 )
 
-const AppVersion = "v2.3.0"
+const AppVersion = "v2.4.0"
 
 type Options struct {
 	Subcommand string // "" | "cache"
@@ -39,11 +39,12 @@ type Options struct {
 	SortBy                string
 	TypeFilter            string
 
-	// WorkBuddy optional list column toggles
+	// Optional list column toggles
 	HideStatus    bool
 	Tokens        bool
 	Credits       bool
 	ActualCredits bool
+	NativeTitle   bool
 	Turns         bool
 	Requests      bool
 
@@ -75,6 +76,7 @@ var canonicalSources = []string{
 	"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "kimi", "kimi-desktop", "gemini",
 	"t3", "t3-cld", "t3-cdx", "t3-cdb", "t3-agy", "t3-kim",
 	"orca", "or-cld", "or-cdx", "or-cdb", "or-agy", "or-kim",
+	"mira", "mr-cld", "mr-cdx", "mr-agy", "mr-kim",
 	"all",
 }
 
@@ -99,6 +101,17 @@ var sourceAliases = map[string]string{
 	"or-antigravity":   "or-agy",
 	"orca-kimi":        "or-kim",
 	"or-kimi":          "or-kim",
+	"mr":               "mira",
+	"mirasim":          "mira",
+	"mira-claude":      "mr-cld",
+	"mr-claude":        "mr-cld",
+	"mira-codex":       "mr-cdx",
+	"mr-codex":         "mr-cdx",
+	"mira-antigravity": "mr-agy",
+	"mira-agy":         "mr-agy",
+	"mr-antigravity":   "mr-agy",
+	"mira-kimi":        "mr-kim",
+	"mr-kimi":          "mr-kim",
 	"km-desk":          "kimi-desktop",
 	"kimi-desk":        "kimi-desktop",
 	"kimi-app":         "kimi-desktop",
@@ -111,6 +124,9 @@ var hostAliases = map[string]string{
 	"t3":      model.HostT3,
 	"orca":    model.HostOrca,
 	"or":      model.HostOrca,
+	"mira":    model.HostMira,
+	"mr":      model.HostMira,
+	"mirasim": model.HostMira,
 }
 
 var engineAliases = map[string]string{
@@ -150,6 +166,7 @@ var paramTable = []paramSpec{
 	{name: "Tokens", isSwitch: true, position: -1},
 	{name: "Credits", isSwitch: true, position: -1},
 	{name: "ActualCredits", isSwitch: true, position: -1},
+	{name: "NativeTitle", aliases: []string{"native-title", "cli-title"}, isSwitch: true, position: -1},
 	{name: "Turns", isSwitch: true, position: -1},
 	{name: "Requests", isSwitch: true, position: -1},
 	{name: "FullSessionId", isSwitch: true, position: -1},
@@ -549,6 +566,7 @@ func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 	opts.Tokens = named["Tokens"] == "true"
 	opts.Credits = named["Credits"] == "true"
 	opts.ActualCredits = named["ActualCredits"] == "true"
+	opts.NativeTitle = named["NativeTitle"] == "true"
 	opts.Turns = named["Turns"] == "true"
 	opts.Requests = named["Requests"] == "true"
 	opts.FullSessionID = named["FullSessionId"] == "true"
@@ -636,7 +654,7 @@ func parseWithinDays(raw string, now time.Time) (*time.Time, *time.Time, error) 
 }
 
 func HelpText() string {
-	return fmt.Sprintf(`asq (%s) - 本机 Codex / Claude / WorkBuddy / CodeBuddy / Antigravity / Kimi / T3 Code / Orca / Gemini 历史会话统一查询命令
+	return fmt.Sprintf(`asq (%s) - 本机 Codex / Claude / WorkBuddy / CodeBuddy / Antigravity / Kimi / T3 Code / Orca / Mira / Gemini 历史会话统一查询命令
 
 用法:
   asq [来源] [条数] [选项]       （可省略来源，默认 all；裸敲 asq 显示帮助）
@@ -652,9 +670,9 @@ func HelpText() string {
   claude       查询本机 Claude Code 会话（含原生 claude、t3-cld 与 or-cld）
   workbuddy    查询本机 WorkBuddy 会话（~/.workbuddy/workbuddy.db，只读）
   codebuddy    查询本机 CodeBuddy 会话（含原生 codebuddy、t3-cdb 与 or-cdb）
-  agy          查询本机全部 Antigravity 会话（原生 antigravity、t3-agy 与 or-agy）
+  agy          查询本机全部 Antigravity 会话（原生 antigravity、t3-agy、or-agy 与 mr-agy）
   antigravity  仅查询原生独立 Antigravity CLI 会话（~/.gemini/antigravity-cli）
-  kimi         查询本机全部 Kimi 会话（含原生 kimi、kimi-desktop、t3-kim 与 or-kim）
+  kimi         查询本机全部 Kimi 会话（含原生 kimi、kimi-desktop、t3-kim、or-kim 与 mr-kim）
   kimi-desktop 仅查询 Kimi Desktop 客户端会话（%%APPDATA%%\kimi-desktop）
   gemini       查询本机 Google Gemini CLI 会话（~/.gemini/tmp）
   all          跨客户端联合查询全部已安装数据源（传入任意 -选项 时可省略）
@@ -671,6 +689,11 @@ func HelpText() string {
   or-cdb       仅 Orca 下的 CodeBuddy 会话
   or-agy       仅 Orca 下的 Antigravity 会话
   or-kim       仅 Orca 下的 Kimi Code 会话
+  mira, mr     Mira 下全部托管会话（mr-cld / mr-cdx / mr-agy / mr-kim）
+  mr-cld       仅 Mira 下的 Claude Code 会话
+  mr-cdx       仅 Mira 下的 Codex 会话
+  mr-agy       仅 Mira 下的 Antigravity 会话
+  mr-kim       仅 Mira 下的 Kimi Code 会话
 
 常用选项:
   -n, -Limit <N>             输出条数（默认 20；屏幕视图上限 200，-AsJson 导出无上限）
@@ -695,6 +718,7 @@ func HelpText() string {
   -Requests                  列表显示请求数列 Requests（全来源支持，默认隐藏）
   -Credits                   列表显示显示积分列 Credits（WorkBuddy / CodeBuddy / t3 / orca / all，默认隐藏）
   -ActualCredits             列表显示实际积分列 ACredits（WorkBuddy / CodeBuddy / t3 / orca / all，默认隐藏）
+  -NativeTitle               列表显示底层 CLI 原生标题列 NativeTitle（全来源支持，默认隐藏）
   -HideStatus                列表隐藏 Status 列（全来源支持，默认显示）
   -Tokens                    WorkBuddy 列表显示 Tokens 列（其余来源默认已显示）
 

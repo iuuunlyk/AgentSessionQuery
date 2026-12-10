@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
@@ -423,6 +424,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 	indexMap := loadSessionIndex(rootPath)
 	t3Idx := t3meta.Load(opts.RootPath == "", rootPath)
 	orcaIdx := orcameta.Load(opts.RootPath == "", rootPath)
+	miraIdx := mirameta.Load(opts.RootPath == "", rootPath)
 	sessionsDir := filepath.Join(rootPath, "sessions")
 	if _, err := os.Stat(sessionsDir); err != nil {
 		return adapter.CollectResult{Health: health}, nil
@@ -497,16 +499,24 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			}
 		}
 
+		nativeTitle := title
+		wsPath := parsed.WorkspacePath
 		hm := adapter.ResolveHostedMeta(
 			"codex", sessionID, "", false,
-			model.SourceCodex, model.SourceT3Codex, model.SourceOrcaCodex,
-			t3Idx, orcaIdx,
+			model.SourceCodex, model.SourceT3Codex, model.SourceOrcaCodex, model.SourceMiraCodex,
+			t3Idx, orcaIdx, miraIdx,
 		)
 		src := hm.Source
 		status := ""
 		if hm.Title != "" {
 			title = hm.Title
 			hasTitle = true
+		} else if !hasTitle && hm.FallbackTitle != "" {
+			title = hm.FallbackTitle
+			hasTitle = true
+		}
+		if wsPath == "" && hm.Workdir != "" {
+			wsPath = model.NormalizeWindowsPath(hm.Workdir)
 		}
 		if hm.Status != "" {
 			status = hm.Status
@@ -517,11 +527,12 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			SessionID:      sessionID,
 			Lane:           parsed.Lane,
 			Title:          title,
+			NativeTitle:    nativeTitle,
 			HasTitle:       hasTitle,
 			ThreadName:     threadName,
-			HasThreadName:  hasTitle,
+			HasThreadName:  nativeTitle != "",
 			LastActivity:   lastActivity,
-			WorkspacePath:  parsed.WorkspacePath,
+			WorkspacePath:  wsPath,
 			Model:          parsed.Model,
 			HasModel:       parsed.HasModel,
 			Status:         status,

@@ -682,10 +682,14 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		}
 
 		title, hasTitle := resolveTitle(parsed, isSubagent, baseName)
+		nativeTitle := ""
+		if !isSubagent && hasTitle && title != "(无标题会话)" {
+			nativeTitle = title
+		}
 		hm := adapter.ResolveHostedMeta(
 			"codebuddy", sid, parentID, isSubagent,
-			model.SourceCodeBuddy, model.SourceT3CB, model.SourceOrcaCB,
-			t3Idx, orcaIdx,
+			model.SourceCodeBuddy, model.SourceT3CB, model.SourceOrcaCB, "",
+			t3Idx, orcaIdx, nil,
 		)
 		src := hm.Source
 		status := parsed.Status
@@ -723,6 +727,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			IsSubagent:      isSubagent,
 			ParentSessionID: parentID,
 			Title:           title,
+			NativeTitle:     nativeTitle,
 			HasTitle:        hasTitle,
 			WorkspacePath:   wsPath,
 			LastActivity:    lastActivity,

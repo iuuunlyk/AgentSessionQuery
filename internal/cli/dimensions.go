@@ -68,6 +68,8 @@ func positionalDimensions(src string) ([]string, []string) {
 		return model.AllEngines, []string{model.HostT3}
 	case model.SourceOrca:
 		return model.AllEngines, []string{model.HostOrca}
+	case model.SourceMira:
+		return model.AllEngines, []string{model.HostMira}
 	default:
 		eng := model.SourceEngine(src)
 		host := model.SourceHost(src)
@@ -105,7 +107,7 @@ func resolveDimensions(opts *Options) error {
 			hostAliases,
 			model.AllHosts,
 			"-host",
-			"cli / desktop（或 app）/ t3 / orca（或 or）",
+			"cli / desktop（或 app）/ t3 / orca（或 or）/ mira（或 mr）",
 		)
 		if err != nil {
 			return err
@@ -198,6 +200,16 @@ func resolveEmptyTargetLabel(opts *Options) string {
 			return "Orca (Kimi)"
 		case model.SourceOrca:
 			return "Orca"
+		case model.SourceMiraAgy:
+			return "Mira (Antigravity)"
+		case model.SourceMiraClaude:
+			return "Mira (Claude)"
+		case model.SourceMiraCodex:
+			return "Mira (Codex)"
+		case model.SourceMiraKimi:
+			return "Mira (Kimi)"
+		case model.SourceMira:
+			return "Mira"
 		case model.SourceKimiDesktop:
 			return "Kimi Desktop"
 		default:

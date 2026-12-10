@@ -72,10 +72,10 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 	}
 
 	var targetAdapters []adapter.Adapter
-	if allowedSources[model.SourceCodex] || allowedSources[model.SourceT3Codex] || allowedSources[model.SourceOrcaCodex] {
+	if allowedSources[model.SourceCodex] || allowedSources[model.SourceT3Codex] || allowedSources[model.SourceOrcaCodex] || allowedSources[model.SourceMiraCodex] {
 		targetAdapters = append(targetAdapters, codex.New())
 	}
-	if allowedSources[model.SourceClaude] || allowedSources[model.SourceT3Claude] || allowedSources[model.SourceOrcaClaude] {
+	if allowedSources[model.SourceClaude] || allowedSources[model.SourceT3Claude] || allowedSources[model.SourceOrcaClaude] || allowedSources[model.SourceMiraClaude] {
 		targetAdapters = append(targetAdapters, claude.New())
 	}
 	if allowedSources[model.SourceWorkBuddy] {
@@ -88,19 +88,22 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		wantNat := allowedSources[model.SourceAntigravity]
 		wantT3 := allowedSources[model.SourceT3Agy]
 		wantOrca := allowedSources[model.SourceOrcaAgy]
+		wantMira := allowedSources[model.SourceMiraAgy]
 		switch {
-		case wantNat && !wantT3 && !wantOrca:
+		case wantNat && !wantT3 && !wantOrca && !wantMira:
 			targetAdapters = append(targetAdapters, agy.NewNativeOnly())
-		case !wantNat && wantT3 && !wantOrca:
+		case !wantNat && wantT3 && !wantOrca && !wantMira:
 			targetAdapters = append(targetAdapters, agy.NewT3Only())
-		case !wantNat && !wantT3 && wantOrca:
+		case !wantNat && !wantT3 && wantOrca && !wantMira:
 			targetAdapters = append(targetAdapters, agy.NewOrcaOnly())
-		case wantNat || wantT3 || wantOrca:
+		case !wantNat && !wantT3 && !wantOrca && wantMira:
+			targetAdapters = append(targetAdapters, agy.NewMiraOnly())
+		case wantNat || wantT3 || wantOrca || wantMira:
 			targetAdapters = append(targetAdapters, agy.New())
 		}
 	}
 	{
-		wantCLI := allowedSources[model.SourceKimi] || allowedSources[model.SourceT3Kimi] || allowedSources[model.SourceOrcaKimi]
+		wantCLI := allowedSources[model.SourceKimi] || allowedSources[model.SourceT3Kimi] || allowedSources[model.SourceOrcaKimi] || allowedSources[model.SourceMiraKimi]
 		wantDesktop := allowedSources[model.SourceKimiDesktop]
 		switch {
 		case wantCLI && !wantDesktop:
@@ -256,7 +259,7 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 		for _, s := range qres.Sessions {
-			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca)
+			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira, opts.NativeTitle)
 		}
 		fmt.Fprintln(stdout, strings.Repeat("-", 80))
 		writeTokenFallbackWarning(stdout, qres.TokenFallbackWarning)
@@ -329,7 +332,7 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "检索范围: %s\n", searchScope)
 		}
 		for _, s := range qres.Sessions {
-			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca)
+			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira, opts.NativeTitle)
 		}
 		fmt.Fprintln(stdout, strings.Repeat("-", 80))
 		writeResultCount(stdout, len(qres.Sessions), qres.MatchedCount)

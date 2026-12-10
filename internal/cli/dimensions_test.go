@@ -55,13 +55,19 @@ func TestOrthogonalHostAiArgParsingAndConflicts(t *testing.T) {
 			name:        "asq -ai claude,codex -g",
 			args:        []string{"-ai", "claude,codex", "-g"},
 			wantEngines: []string{model.EngineCodex, model.EngineClaude},
-			wantHosts:   []string{model.HostCLI, model.HostT3, model.HostOrca},
+			wantHosts:   []string{model.HostCLI, model.HostT3, model.HostOrca, model.HostMira},
 		},
 		{
 			name:        "asq -engine antigravity,kim -host cli，desktop -g (aliases + Chinese comma)",
 			args:        []string{"-engine", "antigravity,kim", "-host", "cli，desktop", "-g"},
 			wantEngines: []string{model.EngineAgy, model.EngineKimi},
 			wantHosts:   []string{model.HostCLI, model.HostDesktop},
+		},
+		{
+			name:        "asq -host mr -g (mira alias)",
+			args:        []string{"-host", "mr", "-g"},
+			wantEngines: []string{model.EngineCodex, model.EngineClaude, model.EngineAgy, model.EngineKimi},
+			wantHosts:   []string{model.HostMira},
 		},
 		{
 			name:        "asq -s 8486cdfd (omitted all lookup)",
@@ -112,6 +118,7 @@ func TestOrthogonalHostAiArgParsingAndConflicts(t *testing.T) {
 		{"desktop shortcut vs cli host", []string{"kimi-desktop", "-host", "cli", "-g"}, "参数冲突"},
 		{"unsupported pair gemini+t3", []string{"gemini", "-host", "t3", "-g"}, "无匹配数据源"},
 		{"unsupported pair workbuddy+cli", []string{"workbuddy", "-host", "cli", "-g"}, "无匹配数据源"},
+		{"unsupported pair codebuddy+mira", []string{"codebuddy", "-host", "mira", "-g"}, "无匹配数据源"},
 		{"invalid host value", []string{"-host", "vscode", "-g"}, "-host 只能填"},
 		{"invalid ai value", []string{"-ai", "unknown", "-g"}, "-ai 只能填"},
 		{"empty comma item", []string{"-ai", "claude,", "-g"}, "包含空项"},

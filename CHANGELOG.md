@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-10
+
+### Added（新增）
+
+- Mira 桌面端托管会话识别（`mr-cld` / `mr-cdx` / `mr-agy` / `mr-kim`）：
+  - 只读读取 `~/.mirasim` 会话与标题覆盖信息，仅将真实由 Mira 托管发起或续跑的会话归属到 `mira`（排除纯原生侧边栏索引）；
+  - 支持 `asq mira`（别名 `asq mr` / `asq mirasim`）、`mr-*` 子来源及 `-host mira`（别名 `mr`）筛选；
+  - 同一会话跨宿主续跑（如由 Orca 转为 Mira 继续）时按运行状态与最近活跃宿主自动仲裁，并在 `AdoptedFrom` 保留迁移轨迹。
+- Orca 桌面端新版 Antigravity 隔离目录（`%APPDATA%\orca\agy-sessions\<hash>\`）兼容，自动聚合并归类为 `or-agy`。
+- `NativeTitle` 原生标题字段与 `-NativeTitle`（别名 `-native-title` / `-cli-title`）开关：
+  - 保持原有 `Title` 宿主优先策略不变，同时留存底层 CLI 原生标题到 `NativeTitle`；
+  - 列表默认隐藏 `NativeTitle` 列，传入 `-NativeTitle` 时并排展示；`-s` 详情在两标题不一致或传参时显示 `NativeTitle:`；`-AsJson` 非空透出 `NativeTitle`，`-q` / `-t` 同步支持按原生标题检索。
+
 ## [2.3.0] - 2026-12-07
 
 ### Added（新增）

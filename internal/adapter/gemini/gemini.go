@@ -328,6 +328,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			SessionID:      parsed.SessionID,
 			IsSubagent:     parsed.IsSubagent,
 			Title:          parsed.Title,
+			NativeTitle:    nativeGeminiTitle(parsed),
 			HasTitle:       true,
 			WorkspacePath:  wsPath,
 			LastActivity:   time.UnixMilli(parsed.LastActivityMS).Local(),
@@ -359,4 +360,11 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		CacheHits:    cacheHits,
 		CacheUpdated: cacheUpdated,
 	}, nil
+}
+
+func nativeGeminiTitle(p cachedGeminiSession) string {
+	if p.IsSubagent || p.Title == "" || p.Title == "(无标题会话)" {
+		return ""
+	}
+	return p.Title
 }

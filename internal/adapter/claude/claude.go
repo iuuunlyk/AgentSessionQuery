@@ -11,6 +11,7 @@ import (
 
 	"github.com/iuuunlyk/AgentSessionQuery/configs"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
@@ -321,6 +322,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 	routingName := configuredRoutingModel()
 	t3Idx := t3meta.Load(opts.RootPath == "", rootPath)
 	orcaIdx := orcameta.Load(opts.RootPath == "", rootPath)
+	miraIdx := mirameta.Load(opts.RootPath == "", rootPath)
 
 	var existingCache map[string]index.CachedEntry
 	if opts.Cache != nil && !opts.NoCache {
@@ -416,10 +418,15 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			lastActivity = time.UnixMilli(parsed.LastActivityMS).Local()
 		}
 
+		nativeTitle := ""
+		if !isAgent && hasTitle {
+			nativeTitle = title
+		}
+		wsPath := parsed.WorkspacePath
 		hm := adapter.ResolveHostedMeta(
 			"claude", baseName, parentID, isAgent,
-			model.SourceClaude, model.SourceT3Claude, model.SourceOrcaClaude,
-			t3Idx, orcaIdx,
+			model.SourceClaude, model.SourceT3Claude, model.SourceOrcaClaude, model.SourceMiraClaude,
+			t3Idx, orcaIdx, miraIdx,
 		)
 		src := hm.Source
 		status := ""
@@ -427,6 +434,12 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			if hm.Title != "" {
 				title = hm.Title
 				hasTitle = true
+			} else if !hasTitle && hm.FallbackTitle != "" {
+				title = hm.FallbackTitle
+				hasTitle = true
+			}
+			if wsPath == "" && hm.Workdir != "" {
+				wsPath = model.NormalizeWindowsPath(hm.Workdir)
 			}
 			if hm.Status != "" {
 				status = hm.Status
@@ -440,8 +453,9 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			IsSubagent:      isAgent,
 			ParentSessionID: parentID,
 			Title:           title,
+			NativeTitle:     nativeTitle,
 			HasTitle:        hasTitle,
-			WorkspacePath:   parsed.WorkspacePath,
+			WorkspacePath:   wsPath,
 			RoutingName:     routingName,
 			GitBranch:       parsed.GitBranch,
 			HasGitBranch:    parsed.HasGitBranch,

@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
@@ -22,13 +23,14 @@ import (
 )
 
 type Adapter struct {
-	mode string // "" (all) | model.SourceAntigravity | model.SourceT3Agy | model.SourceOrcaAgy
+	mode string // "" (all) | model.SourceAntigravity | model.SourceT3Agy | model.SourceOrcaAgy | model.SourceMiraAgy
 }
 
 func New() *Adapter           { return &Adapter{} }
 func NewNativeOnly() *Adapter { return &Adapter{mode: model.SourceAntigravity} }
 func NewT3Only() *Adapter     { return &Adapter{mode: model.SourceT3Agy} }
 func NewOrcaOnly() *Adapter   { return &Adapter{mode: model.SourceOrcaAgy} }
+func NewMiraOnly() *Adapter   { return &Adapter{mode: model.SourceMiraAgy} }
 
 func (a *Adapter) Name() string {
 	if a.mode != "" {
@@ -45,6 +47,8 @@ func (a *Adapter) Label() string {
 		return "T3 Code (Antigravity)"
 	case model.SourceOrcaAgy:
 		return "Orca (Antigravity)"
+	case model.SourceMiraAgy:
+		return "Mira (Antigravity)"
 	default:
 		return "Antigravity (agy)"
 	}
@@ -57,6 +61,42 @@ type agyRootSpec struct {
 	source  string // model.SourceAntigravity | model.SourceT3Agy
 }
 
+func isAgyRootDir(dir string) bool {
+	if fi, err := os.Stat(filepath.Join(dir, "conversation_summaries.db")); err == nil && !fi.IsDir() {
+		return true
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "brain")); err == nil && fi.IsDir() {
+		return true
+	}
+	return false
+}
+
+func appendOrcaAgySessionRoots(roots []agyRootSpec, seenRoot map[string]struct{}, baseDir string) []agyRootSpec {
+	if strings.TrimSpace(baseDir) == "" {
+		return roots
+	}
+	entries, err := os.ReadDir(baseDir)
+	if err != nil {
+		return roots
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		sub := filepath.Join(baseDir, e.Name())
+		if !isAgyRootDir(sub) {
+			continue
+		}
+		low := strings.ToLower(filepath.Clean(sub))
+		if _, dup := seenRoot[low]; dup {
+			continue
+		}
+		seenRoot[low] = struct{}{}
+		roots = append(roots, agyRootSpec{rootDir: sub, source: model.SourceOrcaAgy})
+	}
+	return roots
+}
+
 func discoverRoots(rootOverride, mode string) []agyRootSpec {
 	if strings.TrimSpace(rootOverride) != "" {
 		abs, err := filepath.Abs(rootOverride)
@@ -64,6 +104,17 @@ func discoverRoots(rootOverride, mode string) []agyRootSpec {
 			abs = rootOverride
 		}
 		low := strings.ToLower(abs)
+		if strings.Contains(low, "agy-sessions") {
+			if isAgyRootDir(abs) {
+				return []agyRootSpec{{rootDir: abs, source: model.SourceOrcaAgy}}
+			}
+			var orcaRoots []agyRootSpec
+			orcaRoots = appendOrcaAgySessionRoots(orcaRoots, make(map[string]struct{}), abs)
+			if len(orcaRoots) > 0 {
+				return orcaRoots
+			}
+			return []agyRootSpec{{rootDir: abs, source: model.SourceOrcaAgy}}
+		}
 		src := model.SourceAntigravity
 		switch {
 		case strings.Contains(low, "antigravity-cli"):
@@ -81,12 +132,24 @@ func discoverRoots(rootOverride, mode string) []agyRootSpec {
 		return nil
 	}
 	var roots []agyRootSpec
+	seenRoot := make(map[string]struct{})
 
-	if mode == "" || mode == model.SourceAntigravity || mode == model.SourceOrcaAgy {
+	if mode == "" || mode == model.SourceAntigravity || mode == model.SourceOrcaAgy || mode == model.SourceMiraAgy {
 		cliRoot := filepath.Join(home, ".gemini", "antigravity-cli")
 		if fi, err := os.Stat(cliRoot); err == nil && fi.IsDir() {
+			seenRoot[strings.ToLower(filepath.Clean(cliRoot))] = struct{}{}
 			roots = append(roots, agyRootSpec{rootDir: cliRoot, source: model.SourceAntigravity})
 		}
+	}
+
+	if mode == "" || mode == model.SourceOrcaAgy {
+		if appData := strings.TrimSpace(os.Getenv("APPDATA")); appData != "" {
+			roots = appendOrcaAgySessionRoots(roots, seenRoot, filepath.Join(appData, "orca", "agy-sessions"))
+		}
+		if cfgDir, err := os.UserConfigDir(); err == nil && cfgDir != "" {
+			roots = appendOrcaAgySessionRoots(roots, seenRoot, filepath.Join(cfgDir, "orca", "agy-sessions"))
+		}
+		roots = appendOrcaAgySessionRoots(roots, seenRoot, filepath.Join(home, "AppData", "Roaming", "orca", "agy-sessions"))
 	}
 
 	if mode == "" || mode == model.SourceT3Agy {
@@ -336,8 +399,14 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			cliDir := filepath.Join(home, ".gemini", "antigravity-cli")
 			t3Dir := filepath.Join(home, ".t3", "userdata", "providers", "antigravity")
 			switch a.mode {
-			case model.SourceAntigravity, model.SourceOrcaAgy:
+			case model.SourceAntigravity, model.SourceMiraAgy:
 				defaultDir = cliDir
+			case model.SourceOrcaAgy:
+				if appData := strings.TrimSpace(os.Getenv("APPDATA")); appData != "" {
+					defaultDir = cliDir + " + " + filepath.Join(appData, "orca", "agy-sessions")
+				} else {
+					defaultDir = cliDir
+				}
 			case model.SourceT3Agy:
 				defaultDir = t3Dir
 			default:
@@ -357,7 +426,20 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 
 	var allSessions []model.Session
 	var totalHits, totalUpdated int
-	seenIDs := make(map[string]struct{})
+	seenIdx := make(map[string]int)
+	upsertSession := func(sess model.Session) {
+		if idx, dup := seenIdx[sess.SessionID]; dup {
+			prev := allSessions[idx]
+			better := sess.LastActivity.After(prev.LastActivity) ||
+				(sess.LastActivity.Equal(prev.LastActivity) && (sess.Tokens.Total > prev.Tokens.Total || sess.Requests > prev.Requests))
+			if better {
+				allSessions[idx] = sess
+			}
+			return
+		}
+		seenIdx[sess.SessionID] = len(allSessions)
+		allSessions = append(allSessions, sess)
+	}
 
 	for _, root := range roots {
 		rootKey := strings.ToLower(root.rootDir)
@@ -427,8 +509,10 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			t3Idx = t3meta.Load(opts.RootPath == "", root.rootDir)
 		}
 		var orcaIdx *orcameta.Index
-		if root.source == model.SourceAntigravity {
+		var miraIdx *mirameta.Index
+		if root.source == model.SourceAntigravity || root.source == model.SourceOrcaAgy {
 			orcaIdx = orcameta.Load(opts.RootPath == "", root.rootDir)
+			miraIdx = mirameta.Load(opts.RootPath == "", root.rootDir)
 		}
 
 		for _, s := range summaries {
@@ -443,12 +527,24 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			src := root.source
 			if strings.EqualFold(s.appDataDir, "antigravity-acp") {
 				src = model.SourceT3Agy
-			} else if strings.EqualFold(s.appDataDir, "antigravity-cli") {
+			} else if strings.EqualFold(s.appDataDir, "antigravity-cli") && root.source != model.SourceOrcaAgy {
 				src = model.SourceAntigravity
+			}
+
+			nativeTitle := strings.TrimSpace(s.title)
+			if nativeTitle == "" {
+				prev := strings.TrimSpace(s.preview)
+				if prev != "" && !strings.HasPrefix(prev, "<t3_code_instructions>") && !strings.HasPrefix(prev, "<USER_REQUEST>") {
+					nativeTitle = truncateRunes(prev, 42)
+				}
+			}
+			if nativeTitle == "" && tr != nil && tr.FirstUser != "" {
+				nativeTitle = tr.FirstUser
 			}
 
 			wsPath := decodeWorkspaceURIs(s.workspaceURIs)
 			title := ""
+			fallbackTitle := ""
 			status := normalizeStatus(s.status)
 			adoptedFrom := ""
 
@@ -456,17 +552,21 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				if tTitle := t3Idx.LookupTitle("antigravity", s.conversationID); tTitle != "" {
 					title = tTitle
 				}
-			} else if src == model.SourceAntigravity && orcaIdx != nil {
+			} else if (src == model.SourceAntigravity || src == model.SourceOrcaAgy) && (orcaIdx != nil || miraIdx != nil) {
 				hm := adapter.ResolveHostedMeta(
 					"antigravity", s.conversationID, s.parentID, s.parentID != "",
-					model.SourceAntigravity, model.SourceT3Agy, model.SourceOrcaAgy,
-					nil, orcaIdx,
+					src, model.SourceT3Agy, model.SourceOrcaAgy, model.SourceMiraAgy,
+					nil, orcaIdx, miraIdx,
 				)
 				if hm.Matched {
 					src = hm.Source
 					adoptedFrom = hm.AdoptedFrom
 					if hm.Title != "" {
 						title = hm.Title
+					}
+					fallbackTitle = hm.FallbackTitle
+					if wsPath == "" && hm.Workdir != "" {
+						wsPath = model.NormalizeWindowsPath(hm.Workdir)
 					}
 					if hm.Status == "running" || (status == "" && hm.Status != "") {
 						status = hm.Status
@@ -479,19 +579,16 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			}
 
 			if title == "" {
-				title = strings.TrimSpace(s.title)
+				title = nativeTitle
 			}
 			if title == "" {
-				prev := strings.TrimSpace(s.preview)
-				if prev != "" && !strings.HasPrefix(prev, "<t3_code_instructions>") && !strings.HasPrefix(prev, "<USER_REQUEST>") {
-					title = truncateRunes(prev, 42)
-				}
-			}
-			if title == "" && tr != nil && tr.FirstUser != "" {
-				title = tr.FirstUser
+				title = fallbackTitle
 			}
 			if title == "" {
 				title = "(无标题会话)"
+			}
+			if s.parentID != "" {
+				nativeTitle = ""
 			}
 
 			lastAct := parseAgyDateTime(s.lastModified)
@@ -515,17 +612,13 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				turns = tr.Turns
 			}
 
-			if _, dup := seenIDs[s.conversationID]; dup {
-				continue
-			}
-			seenIDs[s.conversationID] = struct{}{}
-
-			allSessions = append(allSessions, model.Session{
+			upsertSession(model.Session{
 				Source:          src,
 				SessionID:       s.conversationID,
 				IsSubagent:      s.parentID != "",
 				ParentSessionID: s.parentID,
 				Title:           title,
+				NativeTitle:     nativeTitle,
 				HasTitle:        true,
 				WorkspacePath:   wsPath,
 				LastActivity:    lastAct,
@@ -546,29 +639,33 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			if _, ok := inDB[cid]; ok {
 				continue
 			}
-			if _, dup := seenIDs[cid]; dup {
-				continue
-			}
 			tr, normTrPath, fileMod := loadTranscript(cid)
 			if tr == nil || (tr.Tokens.Total == 0 && tr.Turns == 0) {
 				continue
 			}
 			src := root.source
+			nativeTitle := tr.FirstUser
 			title := ""
+			fallbackTitle := ""
+			wsPath := ""
 			status := ""
 			adoptedFrom := ""
 			if src == model.SourceT3Agy && t3Idx != nil {
 				title = t3Idx.LookupTitle("antigravity", cid)
-			} else if src == model.SourceAntigravity && orcaIdx != nil {
+			} else if (src == model.SourceAntigravity || src == model.SourceOrcaAgy) && (orcaIdx != nil || miraIdx != nil) {
 				hm := adapter.ResolveHostedMeta(
 					"antigravity", cid, "", false,
-					model.SourceAntigravity, model.SourceT3Agy, model.SourceOrcaAgy,
-					nil, orcaIdx,
+					src, model.SourceT3Agy, model.SourceOrcaAgy, model.SourceMiraAgy,
+					nil, orcaIdx, miraIdx,
 				)
 				if hm.Matched {
 					src = hm.Source
 					adoptedFrom = hm.AdoptedFrom
 					title = hm.Title
+					fallbackTitle = hm.FallbackTitle
+					if hm.Workdir != "" {
+						wsPath = model.NormalizeWindowsPath(hm.Workdir)
+					}
 					status = hm.Status
 				}
 			}
@@ -576,7 +673,10 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				continue
 			}
 			if title == "" {
-				title = tr.FirstUser
+				title = nativeTitle
+			}
+			if title == "" {
+				title = fallbackTitle
 			}
 			if title == "" {
 				title = "(无标题会话)"
@@ -585,12 +685,13 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			if tr.LastActivityMS > 0 {
 				lastAct = time.UnixMilli(tr.LastActivityMS).Local()
 			}
-			seenIDs[cid] = struct{}{}
-			allSessions = append(allSessions, model.Session{
+			upsertSession(model.Session{
 				Source:         src,
 				SessionID:      cid,
 				Title:          title,
+				NativeTitle:    nativeTitle,
 				HasTitle:       true,
+				WorkspacePath:  wsPath,
 				LastActivity:   lastAct,
 				Model:          tr.Model,
 				HasModel:       tr.Model != "",

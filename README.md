@@ -1,8 +1,8 @@
 # AgentsSessionQuery（asq）
 
-一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.3.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
+一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.4.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
-支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、T3 Code 与 Orca 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
+支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、T3 Code 与 Orca 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca**、**Mira** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
 ---
 
@@ -31,7 +31,7 @@
 flowchart LR
     U["用户终端<br/>asq <来源> [选项]"] --> CLI["CLI 入口与参数校验<br/>(cmd/asq + internal/cli)"]
     CLI --> ADP["多源并发只读采集<br/>(internal/adapter/*)"]
-    ADP -->|只读扫描| SRC["本机各客户端数据目录<br/>~/.codex · ~/.claude · ~/.workbuddy · ~/.codebuddy<br/>~/.kimi-code · %APPDATA%/kimi-desktop · ~/.gemini · ~/.t3/userdata · %APPDATA%/orca"]
+    ADP -->|只读扫描| SRC["本机各客户端数据目录<br/>~/.codex · ~/.claude · ~/.workbuddy · ~/.codebuddy<br/>~/.kimi-code · %APPDATA%/kimi-desktop · ~/.gemini · ~/.t3/userdata · %APPDATA%/orca · ~/.mirasim"]
     ADP <-->|"(path, mtime, size) 指纹比对"| CACHE[("本地派生增量缓存<br/>~/.asq/cache.db (SQLite WAL)")]
     ADP --> Q["统一查询内核 FilterAndSort<br/>(internal/index)"]
     Q --> OUT["输出渲染<br/>表格视图 / -c -s 详情 / -AsJson"]
@@ -55,7 +55,7 @@ flowchart LR
 | `asq claude` | 全部 Claude Code 会话（原生 + T3 + Orca） | `claude` / `t3-cld` / `or-cld` | `~/.claude/projects/**/*.jsonl` |
 | `asq workbuddy` | WorkBuddy 会话（空间、任务、子智能体） | `workbuddy` | `~/.workbuddy/workbuddy.db` + `projects/**/*.jsonl` |
 | `asq codebuddy` | 全部 CodeBuddy 会话（原生 + T3 + Orca） | `codebuddy` / `t3-cdb` / `or-cdb` | `~/.codebuddy/projects/**/*.jsonl` |
-| `asq agy` | 全部 Antigravity 会话（原生 + T3 + Orca） | `antigravity` / `t3-agy` / `or-agy` | `~/.gemini/antigravity-cli` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
+| `asq agy` | 全部 Antigravity 会话（原生 + T3 + Orca + Mira） | `antigravity` / `t3-agy` / `or-agy` / `mr-agy` | `~/.gemini/antigravity-cli` + `%APPDATA%\orca\agy-sessions\*` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
 | `asq antigravity` | 仅原生独立 Antigravity CLI 会话 | `antigravity` | `~/.gemini/antigravity-cli`（排除 T3 / Orca 托管会话） |
 | `asq kimi` | 全部 Kimi 会话（CLI + Desktop + T3 + Orca） | `kimi` / `kimi-desktop` / `t3-kim` / `or-kim` | `~/.kimi-code` + `%APPDATA%\kimi-desktop\daimon-share\daimon` |
 | `asq kimi-desktop` | 仅 Kimi Desktop 客户端会话（含子智能体） | `kimi-desktop` | `%APPDATA%\kimi-desktop\daimon-share\daimon` + `hosted-logical\conversations.sqlite` |
@@ -64,21 +64,23 @@ flowchart LR
 | `asq t3-<cli>` | 仅 T3 Code 下指定 CLI（`cld`/`cdx`/`cdb`/`agy`/`kim`） | `t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim` | 对应数据源目录（兼容 `t3-claude` / `t3-codex` / `t3-cb` 旧写法） |
 | `asq orca` / `asq or` | **Orca 下全部会话**（不限智能体/模型） | `or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim` | `%APPDATA%\orca\agent-session-domain.db` + 对应数据源目录 |
 | `asq or-<cli>` | 仅 Orca 下指定 CLI（`cld`/`cdx`/`cdb`/`agy`/`kim`） | `or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim` | 对应数据源目录（兼容 `orca-claude` / `orca-cb` 等别名） |
+| `asq mira` / `asq mr` | **Mira 下全部托管会话**（不限智能体/模型） | `mr-cld` / `mr-cdx` / `mr-agy` / `mr-kim` | `~/.mirasim/sessions/` + 对应数据源目录 |
+| `asq mr-<cli>` | 仅 Mira 下指定 CLI（`cld`/`cdx`/`agy`/`kim`） | `mr-cld` / `mr-cdx` / `mr-agy` / `mr-kim` | 对应数据源目录（兼容 `mira-claude` / `mira-agy` 等别名） |
 | `asq all` | 跨客户端联合查询全部已安装数据源 | 上述全部规范来源名 | 并发扫描全部已安装数据源 |
 
 > 注：`asq codex`、`asq claude`、`asq codebuddy` 与 `asq kimi` 采用家族视图——当结果中存在非原生来源（如 `kimi-desktop`、`t3-*` 或 `or-*`）会话时，表格首列会自动显示 `Source` 列区分来源；若全是原生 CLI 会话则保持紧凑布局。传入任意 `-选项` 时可省略 `all` 直接执行（例如 `asq -g`、`asq -host t3 -g`、`asq -host desktop -g`、`asq kimi -host cli -g`、`asq -ai claude,codex -g`），`-AsJson` 同步透出 `Engine` 与 `Host` 字段。
 
 ### CLI 来源简写规范表
 
-| CLI 工具 | 原生展示/参数 | 3 字母简写 | T3 Code (`t3-`) | Orca (`or-`) |
-| --- | --- | --- | --- | --- |
-| Claude Code | `claude` | `cld` | `t3-cld` | `or-cld` |
-| OpenAI Codex | `codex` | `cdx` | `t3-cdx` | `or-cdx` |
-| CodeBuddy | `codebuddy` | `cdb` | `t3-cdb` | `or-cdb` |
-| Antigravity | `antigravity` | `agy` | `t3-agy` | `or-agy` |
-| Kimi Code / Desktop | `kimi` / `kimi-desktop` | `kim` | `t3-kim` | `or-kim` |
-| Gemini CLI | `gemini` | `gem` | — | — |
-| WorkBuddy | `workbuddy` | `wkb` | — | — |
+| CLI 工具 | 原生展示/参数 | 3 字母简写 | T3 Code (`t3-`) | Orca (`or-`) | Mira (`mr-`) |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code | `claude` | `cld` | `t3-cld` | `or-cld` | `mr-cld` |
+| OpenAI Codex | `codex` | `cdx` | `t3-cdx` | `or-cdx` | `mr-cdx` |
+| CodeBuddy | `codebuddy` | `cdb` | `t3-cdb` | `or-cdb` | — |
+| Antigravity | `antigravity` | `agy` | `t3-agy` | `or-agy` | `mr-agy` |
+| Kimi Code / Desktop | `kimi` / `kimi-desktop` | `kim` | `t3-kim` | `or-kim` | `mr-kim` |
+| Gemini CLI | `gemini` | `gem` | — | — | — |
+| WorkBuddy | `workbuddy` | `wkb` | — | — | — |
 
 ---
 
@@ -142,8 +144,8 @@ if ($userPath -notlike "*$binDir*") {
 4. **重开终端验证生效**：
 
 ```powershell
-Get-Command asq        # CommandType 应为 Application，Version 为 2.3.0.0，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.3.0
+Get-Command asq        # CommandType 应为 Application，Version 为 2.4.0.0，Source 指向 asq.exe
+asq -v                 # 应输出 asq v2.4.0
 ```
 
 ---
@@ -182,6 +184,7 @@ asq -v                 # 应输出 asq v2.3.0
 | `-Requests` | 列表显示请求数列 `Requests`（全来源支持，默认隐藏） |
 | `-Credits` | 列表显示显示积分列 `Credits`（`workbuddy` / `codebuddy` / `t3-cdb` / `or-cdb` / `t3` / `orca` / `all`，默认隐藏） |
 | `-ActualCredits` | 列表显示实际积分列 `ACredits`（`workbuddy` / `codebuddy` / `t3-cdb` / `or-cdb` / `t3` / `orca` / `all`，默认隐藏，可与 `-Credits` 并排） |
+| `-NativeTitle` | 列表显示底层 CLI 原生标题列 `NativeTitle`（全来源支持，默认隐藏） |
 | `-HideStatus` | 列表隐藏 `Status` 列（全来源支持，默认显示；原生无状态源显示 `-`） |
 | `-Tokens` | WorkBuddy 列表显示 `Tokens` 列（其余来源默认已显示） |
 

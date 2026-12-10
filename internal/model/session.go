@@ -9,9 +9,9 @@ const (
 	SourceCodex       = "codex"
 	SourceClaude      = "claude"
 	SourceWorkBuddy   = "workbuddy"
-	SourceAgy         = "agy"         // query selector: antigravity + t3-agy + or-agy
-	SourceAntigravity = "antigravity" // native Antigravity CLI
-	SourceCodeBuddy   = "codebuddy"   // native CodeBuddy CLI (and family query selector)
+	SourceAgy         = "agy"          // query selector: antigravity + t3-agy + or-agy
+	SourceAntigravity = "antigravity"  // native Antigravity CLI
+	SourceCodeBuddy   = "codebuddy"    // native CodeBuddy CLI (and family query selector)
 	SourceKimi        = "kimi"         // native Kimi Code CLI (and family query selector)
 	SourceKimiDesktop = "kimi-desktop" // Kimi Desktop App (Daimon embedded runtime)
 	SourceGemini      = "gemini"
@@ -30,6 +30,12 @@ const (
 	SourceOrcaCB     = "or-cdb" // Orca -> CodeBuddy
 	SourceOrcaKimi   = "or-kim" // Orca -> Kimi Code
 
+	SourceMira       = "mira"   // query selector: all Mira-managed sessions
+	SourceMiraAgy    = "mr-agy" // Mira -> Antigravity
+	SourceMiraClaude = "mr-cld" // Mira -> Claude Code
+	SourceMiraCodex  = "mr-cdx" // Mira -> Codex
+	SourceMiraKimi   = "mr-kim" // Mira -> Kimi Code
+
 	SourceAll = "all"
 
 	// Canonical Engine values (dimension 1: underlying agent/CLI kernel)
@@ -46,6 +52,7 @@ const (
 	HostDesktop = "desktop"
 	HostT3      = "t3"
 	HostOrca    = "orca"
+	HostMira    = "mira"
 )
 
 var (
@@ -53,15 +60,15 @@ var (
 		EngineCodex, EngineClaude, EngineWorkBuddy, EngineCodeBuddy, EngineAgy, EngineKimi, EngineGemini,
 	}
 	AllHosts = []string{
-		HostCLI, HostDesktop, HostT3, HostOrca,
+		HostCLI, HostDesktop, HostT3, HostOrca, HostMira,
 	}
 	AllConcreteSources = []string{
-		SourceCodex, SourceT3Codex, SourceOrcaCodex,
-		SourceClaude, SourceT3Claude, SourceOrcaClaude,
+		SourceCodex, SourceT3Codex, SourceOrcaCodex, SourceMiraCodex,
+		SourceClaude, SourceT3Claude, SourceOrcaClaude, SourceMiraClaude,
 		SourceWorkBuddy,
 		SourceCodeBuddy, SourceT3CB, SourceOrcaCB,
-		SourceAntigravity, SourceT3Agy, SourceOrcaAgy,
-		SourceKimi, SourceKimiDesktop, SourceT3Kimi, SourceOrcaKimi,
+		SourceAntigravity, SourceT3Agy, SourceOrcaAgy, SourceMiraAgy,
+		SourceKimi, SourceKimiDesktop, SourceT3Kimi, SourceOrcaKimi, SourceMiraKimi,
 		SourceGemini,
 	}
 )
@@ -95,6 +102,8 @@ func SourceHost(src string) string {
 		return HostT3
 	case IsOrcaSource(src):
 		return HostOrca
+	case IsMiraSource(src):
+		return HostMira
 	case src == SourceWorkBuddy || src == SourceKimiDesktop:
 		return HostDesktop
 	case src == SourceCodex || src == SourceClaude || src == SourceCodeBuddy || src == SourceAntigravity || src == SourceKimi || src == SourceGemini:
@@ -121,15 +130,15 @@ func SessionHost(s Session) string {
 }
 
 func IsAgyFamily(src string) bool {
-	return src == SourceAgy || src == SourceAntigravity || src == SourceT3Agy || src == SourceOrcaAgy
+	return src == SourceAgy || src == SourceAntigravity || src == SourceT3Agy || src == SourceOrcaAgy || src == SourceMiraAgy
 }
 
 func IsClaudeFamily(src string) bool {
-	return src == SourceClaude || src == SourceT3Claude || src == SourceOrcaClaude
+	return src == SourceClaude || src == SourceT3Claude || src == SourceOrcaClaude || src == SourceMiraClaude
 }
 
 func IsCodexFamily(src string) bool {
-	return src == SourceCodex || src == SourceT3Codex || src == SourceOrcaCodex
+	return src == SourceCodex || src == SourceT3Codex || src == SourceOrcaCodex || src == SourceMiraCodex
 }
 
 func IsCodeBuddyFamily(src string) bool {
@@ -137,7 +146,7 @@ func IsCodeBuddyFamily(src string) bool {
 }
 
 func IsKimiFamily(src string) bool {
-	return src == SourceKimi || src == SourceKimiDesktop || src == SourceT3Kimi || src == SourceOrcaKimi
+	return src == SourceKimi || src == SourceKimiDesktop || src == SourceT3Kimi || src == SourceOrcaKimi || src == SourceMiraKimi
 }
 
 func IsT3Source(src string) bool {
@@ -148,8 +157,12 @@ func IsOrcaSource(src string) bool {
 	return strings.HasPrefix(src, "or-")
 }
 
+func IsMiraSource(src string) bool {
+	return strings.HasPrefix(src, "mr-")
+}
+
 func IsHostedSource(src string) bool {
-	return IsT3Source(src) || IsOrcaSource(src)
+	return IsT3Source(src) || IsOrcaSource(src) || IsMiraSource(src)
 }
 
 // TokenBreakdown stores the 6-field identity token accounting:
@@ -173,6 +186,7 @@ type Session struct {
 	IsSynthetic     bool           `json:"isSynthetic"`
 	ParentSessionID string         `json:"parentSessionId,omitempty"`
 	Title           string         `json:"title"`
+	NativeTitle     string         `json:"nativeTitle,omitempty"`
 	HasTitle        bool           `json:"-"`
 	WorkspacePath   string         `json:"workspacePath"`
 	LastActivity    time.Time      `json:"lastActivity"` // Zero means unknown (matches .NET DateTime.MinValue)
@@ -230,7 +244,7 @@ type QuerySpec struct {
 	TypeFilter            string // -Type: 任务 | 空间 (WorkBuddy)
 	WithinStart           *time.Time
 	WithinEnd             *time.Time
-	MainOnly              bool // --main-only: exclude subagents
+	MainOnly              bool   // --main-only: exclude subagents
 	SortBy                string // LastActivity | WorkspacePath | Tokens | Credits
 	Limit                 int    // 0 means unlimited (for JSON export); screen cap applied by caller
 	Offset                int
