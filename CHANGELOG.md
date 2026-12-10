@@ -4,6 +4,24 @@
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-10
+
+### Added（新增）
+
+- Antigravity 桌面客户端会话识别，来源标识为 `agy-desktop`：
+  - `asq agy-desktop`（兼容 `agy-app` / `agy-desk` / `antigravity-desktop` / `antigravity-app` / `antigravity-desk`）单独筛选桌面端会话，并纳入 `asq agy`、`asq -host desktop` 与 `asq all`；
+  - 只读读取 `~/.gemini/antigravity` 统计 6 桶 Token，自动过滤命令行镜像与空探测记录；
+  - 详情页不拼接无效命令行恢复指令，`-AsJson` 透出 `Engine: "agy"` 与 `Host: "desktop"`。
+- `asq kimi-code` 来源别名，与 `asq kimi` 等价汇总查询本机全部 Kimi 会话。
+
+### Changed（变更）
+
+- 将 `asq antigravity` 统一为 Antigravity 全家族入口（与 `asq agy` 一致，覆盖原生 CLI、`agy-desktop`、`t3-agy`、`or-agy` 与 `mr-agy`）；仅查询纯原生 CLI 会话请改用 `asq antigravity -host cli` 或 `asq agy -host cli`。
+
+### Fixed（修复）
+
+- 帮助文案中 `-host` 可选载体遗漏 `mira`（别名 `mr`）说明的问题。
+
 ## [2.4.0] - 2026-12-10
 
 ### Added（新增）

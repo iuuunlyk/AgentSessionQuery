@@ -86,19 +86,22 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 	}
 	{
 		wantNat := allowedSources[model.SourceAntigravity]
+		wantDesktop := allowedSources[model.SourceAgyDesktop]
 		wantT3 := allowedSources[model.SourceT3Agy]
 		wantOrca := allowedSources[model.SourceOrcaAgy]
 		wantMira := allowedSources[model.SourceMiraAgy]
 		switch {
-		case wantNat && !wantT3 && !wantOrca && !wantMira:
+		case wantNat && !wantDesktop && !wantT3 && !wantOrca && !wantMira:
 			targetAdapters = append(targetAdapters, agy.NewNativeOnly())
-		case !wantNat && wantT3 && !wantOrca && !wantMira:
+		case !wantNat && wantDesktop && !wantT3 && !wantOrca && !wantMira:
+			targetAdapters = append(targetAdapters, agy.NewDesktopOnly())
+		case !wantNat && !wantDesktop && wantT3 && !wantOrca && !wantMira:
 			targetAdapters = append(targetAdapters, agy.NewT3Only())
-		case !wantNat && !wantT3 && wantOrca && !wantMira:
+		case !wantNat && !wantDesktop && !wantT3 && wantOrca && !wantMira:
 			targetAdapters = append(targetAdapters, agy.NewOrcaOnly())
-		case !wantNat && !wantT3 && !wantOrca && wantMira:
+		case !wantNat && !wantDesktop && !wantT3 && !wantOrca && wantMira:
 			targetAdapters = append(targetAdapters, agy.NewMiraOnly())
-		case wantNat || wantT3 || wantOrca || wantMira:
+		case wantNat || wantDesktop || wantT3 || wantOrca || wantMira:
 			targetAdapters = append(targetAdapters, agy.New())
 		}
 	}

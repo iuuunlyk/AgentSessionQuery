@@ -12,7 +12,7 @@ import (
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
 )
 
-const AppVersion = "v2.4.0"
+const AppVersion = "v2.5.0"
 
 type Options struct {
 	Subcommand string // "" | "cache"
@@ -73,7 +73,7 @@ type paramSpec struct {
 }
 
 var canonicalSources = []string{
-	"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "kimi", "kimi-desktop", "gemini",
+	"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "agy-desktop", "kimi", "kimi-desktop", "gemini",
 	"t3", "t3-cld", "t3-cdx", "t3-cdb", "t3-agy", "t3-kim",
 	"orca", "or-cld", "or-cdx", "or-cdb", "or-agy", "or-kim",
 	"mira", "mr-cld", "mr-cdx", "mr-agy", "mr-kim",
@@ -112,9 +112,15 @@ var sourceAliases = map[string]string{
 	"mr-antigravity":   "mr-agy",
 	"mira-kimi":        "mr-kim",
 	"mr-kimi":          "mr-kim",
-	"km-desk":          "kimi-desktop",
-	"kimi-desk":        "kimi-desktop",
-	"kimi-app":         "kimi-desktop",
+	"agy-app":             "agy-desktop",
+	"agy-desk":            "agy-desktop",
+	"antigravity-desktop": "agy-desktop",
+	"antigravity-app":     "agy-desktop",
+	"antigravity-desk":    "agy-desktop",
+	"kimi-code":           "kimi",
+	"km-desk":             "kimi-desktop",
+	"kimi-desk":           "kimi-desktop",
+	"kimi-app":            "kimi-desktop",
 }
 
 var hostAliases = map[string]string{
@@ -661,7 +667,7 @@ func HelpText() string {
   asq cache <status|rebuild>
 
 正交双维筛选（参数不区分大小写，支持逗号多选，可省略来源直接使用）:
-  -host <载体>    按运行载体/宿主筛选：cli / desktop（别名 app）/ t3 / orca（别名 or）
+  -host <载体>    按运行载体/宿主筛选：cli / desktop（别名 app）/ t3 / orca（别名 or）/ mira（别名 mr）
   -ai <智能体>    按智能体内核筛选：codex / claude / workbuddy / codebuddy / agy / kimi / gemini
                   （兼容 -engine / -agent 别名，及 antigravity / cld / cdx / cdb / kim / gem / wkb 简写）
 
@@ -670,8 +676,9 @@ func HelpText() string {
   claude       查询本机 Claude Code 会话（含原生 claude、t3-cld 与 or-cld）
   workbuddy    查询本机 WorkBuddy 会话（~/.workbuddy/workbuddy.db，只读）
   codebuddy    查询本机 CodeBuddy 会话（含原生 codebuddy、t3-cdb 与 or-cdb）
-  agy          查询本机全部 Antigravity 会话（原生 antigravity、t3-agy、or-agy 与 mr-agy）
-  antigravity  仅查询原生独立 Antigravity CLI 会话（~/.gemini/antigravity-cli）
+  agy          查询本机全部 Antigravity 会话（antigravity、agy-desktop、t3-agy、or-agy 与 mr-agy）
+  antigravity  同 agy，查询全部 Antigravity 会话（仅查纯原生 CLI 请用 asq agy -host cli）
+  agy-desktop  仅查询 Antigravity 桌面客户端会话（~/.gemini/antigravity，别名 agy-app）
   kimi         查询本机全部 Kimi 会话（含原生 kimi、kimi-desktop、t3-kim、or-kim 与 mr-kim）
   kimi-desktop 仅查询 Kimi Desktop 客户端会话（%%APPDATA%%\kimi-desktop）
   gemini       查询本机 Google Gemini CLI 会话（~/.gemini/tmp）
@@ -732,7 +739,9 @@ WorkBuddy 专属选项:
 示例:
   asq -g -n 10                       省略 all，直接查全局最近 10 条会话
   asq -host t3 -g                    只看 T3 Code 下全部会话（等价 asq t3 -g）
-  asq -host desktop -g               只看所有桌面客户端（WorkBuddy + Kimi Desktop）
+  asq -host desktop -g               只看所有桌面客户端（WorkBuddy + Antigravity Desktop + Kimi Desktop）
+  asq agy-desktop -g                 仅 Antigravity 桌面客户端会话
+  asq agy -host cli -g               只看纯原生 Antigravity CLI 会话
   asq kimi -host cli -g              只看纯原生 Kimi Code CLI 会话
   asq claude -host cli -g            只看纯原生 Claude Code CLI 会话
   asq orca -ai kimi,agy -g           只看 Orca 下的 Kimi 与 Antigravity 会话

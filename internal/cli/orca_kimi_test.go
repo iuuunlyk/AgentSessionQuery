@@ -366,15 +366,26 @@ func TestOrcaAntigravitySplitFromNative(t *testing.T) {
 	assertFieldEqual(t, "agy-orca", "2a81b5b2", "Status", "running", rows["2a81b5b2-24aa-4a25-b3e1-f899dbda0bc5"]["Status"])
 	assertFieldEqual(t, "agy-native", "99999999", "Source", "antigravity", rows["99999999-aaaa-bbbb-cccc-dddddddddddd"]["Source"])
 
-	// `asq antigravity` returns ONLY native
+	// `asq antigravity` is unified with `asq agy` and returns BOTH or-agy and antigravity
 	out.Reset()
 	code = Run([]string{"antigravity", "-RootPath", cliRoot, "-Global", "-AsJson", "-CachePath", cachePath}, &out, &errBuf)
 	if code != 0 {
 		t.Fatalf("antigravity exit=%d stderr=%s", code, errBuf.String())
 	}
+	fullRows := parseJSONArrayOrObject(t, out.Bytes())
+	if len(fullRows) != 2 {
+		t.Fatalf("expected 2 rows for unified antigravity selector, got: %s", out.String())
+	}
+
+	// `asq antigravity -host cli` returns ONLY pure native CLI
+	out.Reset()
+	code = Run([]string{"antigravity", "-host", "cli", "-RootPath", cliRoot, "-Global", "-AsJson", "-CachePath", cachePath}, &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("antigravity -host cli exit=%d stderr=%s", code, errBuf.String())
+	}
 	natRows := parseJSONArrayOrObject(t, out.Bytes())
 	if len(natRows) != 1 || natRows[0]["SessionId"] != "99999999-aaaa-bbbb-cccc-dddddddddddd" {
-		t.Fatalf("expected only native antigravity row, got: %s", out.String())
+		t.Fatalf("expected only native antigravity CLI row, got: %s", out.String())
 	}
 
 	// `asq or-agy` returns ONLY Orca antigravity

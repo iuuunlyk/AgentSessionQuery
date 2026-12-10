@@ -42,7 +42,7 @@ func TestOrthogonalHostAiArgParsingAndConflicts(t *testing.T) {
 		{
 			name:        "asq -Host desktop -g (case-insensitive)",
 			args:        []string{"-Host", "desktop", "-g"},
-			wantEngines: []string{model.EngineWorkBuddy, model.EngineKimi},
+			wantEngines: []string{model.EngineWorkBuddy, model.EngineAgy, model.EngineKimi},
 			wantHosts:   []string{model.HostDesktop},
 		},
 		{
@@ -106,6 +106,25 @@ func TestOrthogonalHostAiArgParsingAndConflicts(t *testing.T) {
 	} else if !reflect.DeepEqual(opts.Engines, []string{model.EngineAgy, model.EngineKimi}) || !reflect.DeepEqual(opts.Hosts, []string{model.HostOrca}) {
 		t.Fatalf("orca -ai kimi,agy got engines=%v hosts=%v", opts.Engines, opts.Hosts)
 	}
+	if opts, err := ParseArgs([]string{"antigravity", "-g"}, now); err != nil {
+		t.Fatalf("antigravity -g failed: %v", err)
+	} else if !reflect.DeepEqual(opts.Engines, []string{model.EngineAgy}) || !reflect.DeepEqual(opts.Hosts, model.AllHosts) {
+		t.Fatalf("antigravity -g should match all agy hosts, got engines=%v hosts=%v", opts.Engines, opts.Hosts)
+	}
+	if opts, err := ParseArgs([]string{"antigravity", "-host", "cli", "-g"}, now); err != nil {
+		t.Fatalf("antigravity -host cli failed: %v", err)
+	} else if !reflect.DeepEqual(opts.Engines, []string{model.EngineAgy}) || !reflect.DeepEqual(opts.Hosts, []string{model.HostCLI}) {
+		t.Fatalf("antigravity -host cli got engines=%v hosts=%v", opts.Engines, opts.Hosts)
+	}
+	for _, alias := range []string{"agy-desktop", "agy-app", "agy-desk", "antigravity-desktop", "antigravity-app"} {
+		opts, err := ParseArgs([]string{alias, "-g"}, now)
+		if err != nil {
+			t.Fatalf("%s -g failed: %v", alias, err)
+		}
+		if opts.Source != model.SourceAgyDesktop || !reflect.DeepEqual(opts.Engines, []string{model.EngineAgy}) || !reflect.DeepEqual(opts.Hosts, []string{model.HostDesktop}) {
+			t.Fatalf("%s -g got source=%q engines=%v hosts=%v", alias, opts.Source, opts.Engines, opts.Hosts)
+		}
+	}
 
 	// 4) Conflict & invalid value guardrails
 	errCases := []struct {
@@ -116,6 +135,7 @@ func TestOrthogonalHostAiArgParsingAndConflicts(t *testing.T) {
 		{"host conflict t3 vs orca", []string{"t3", "-host", "orca", "-g"}, "参数冲突"},
 		{"engine conflict kimi vs claude", []string{"kimi", "-ai", "claude", "-g"}, "参数冲突"},
 		{"desktop shortcut vs cli host", []string{"kimi-desktop", "-host", "cli", "-g"}, "参数冲突"},
+		{"agy-desktop shortcut vs cli host", []string{"agy-desktop", "-host", "cli", "-g"}, "参数冲突"},
 		{"unsupported pair gemini+t3", []string{"gemini", "-host", "t3", "-g"}, "无匹配数据源"},
 		{"unsupported pair workbuddy+cli", []string{"workbuddy", "-host", "cli", "-g"}, "无匹配数据源"},
 		{"unsupported pair codebuddy+mira", []string{"codebuddy", "-host", "mira", "-g"}, "无匹配数据源"},

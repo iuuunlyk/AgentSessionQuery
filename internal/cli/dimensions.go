@@ -61,7 +61,9 @@ func positionalDimensions(src string) ([]string, []string) {
 		model.SourceCodeBuddy, model.SourceAgy, model.SourceKimi, model.SourceGemini:
 		return []string{src}, model.AllHosts
 	case model.SourceAntigravity:
-		return []string{model.EngineAgy}, []string{model.HostCLI}
+		return []string{model.EngineAgy}, model.AllHosts
+	case model.SourceAgyDesktop:
+		return []string{model.EngineAgy}, []string{model.HostDesktop}
 	case model.SourceKimiDesktop:
 		return []string{model.EngineKimi}, []string{model.HostDesktop}
 	case model.SourceT3:
@@ -175,7 +177,9 @@ func resolveEmptyTargetLabel(opts *Options) string {
 	if opts.RawAi == "" && opts.RawHost == "" {
 		switch opts.Source {
 		case model.SourceAntigravity:
-			return "Antigravity"
+			return "Antigravity (agy)"
+		case model.SourceAgyDesktop:
+			return "Antigravity Desktop"
 		case model.SourceT3Agy:
 			return "T3 Code (Antigravity)"
 		case model.SourceT3Claude:

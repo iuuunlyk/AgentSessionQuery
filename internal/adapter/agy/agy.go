@@ -23,14 +23,15 @@ import (
 )
 
 type Adapter struct {
-	mode string // "" (all) | model.SourceAntigravity | model.SourceT3Agy | model.SourceOrcaAgy | model.SourceMiraAgy
+	mode string // "" (all) | model.SourceAntigravity | model.SourceAgyDesktop | model.SourceT3Agy | model.SourceOrcaAgy | model.SourceMiraAgy
 }
 
-func New() *Adapter           { return &Adapter{} }
-func NewNativeOnly() *Adapter { return &Adapter{mode: model.SourceAntigravity} }
-func NewT3Only() *Adapter     { return &Adapter{mode: model.SourceT3Agy} }
-func NewOrcaOnly() *Adapter   { return &Adapter{mode: model.SourceOrcaAgy} }
-func NewMiraOnly() *Adapter   { return &Adapter{mode: model.SourceMiraAgy} }
+func New() *Adapter            { return &Adapter{} }
+func NewNativeOnly() *Adapter  { return &Adapter{mode: model.SourceAntigravity} }
+func NewDesktopOnly() *Adapter { return &Adapter{mode: model.SourceAgyDesktop} }
+func NewT3Only() *Adapter      { return &Adapter{mode: model.SourceT3Agy} }
+func NewOrcaOnly() *Adapter    { return &Adapter{mode: model.SourceOrcaAgy} }
+func NewMiraOnly() *Adapter    { return &Adapter{mode: model.SourceMiraAgy} }
 
 func (a *Adapter) Name() string {
 	if a.mode != "" {
@@ -43,6 +44,8 @@ func (a *Adapter) Label() string {
 	switch a.mode {
 	case model.SourceAntigravity:
 		return "Antigravity"
+	case model.SourceAgyDesktop:
+		return "Antigravity Desktop"
 	case model.SourceT3Agy:
 		return "T3 Code (Antigravity)"
 	case model.SourceOrcaAgy:
@@ -115,12 +118,17 @@ func discoverRoots(rootOverride, mode string) []agyRootSpec {
 			}
 			return []agyRootSpec{{rootDir: abs, source: model.SourceOrcaAgy}}
 		}
+		baseName := strings.ToLower(filepath.Base(abs))
 		src := model.SourceAntigravity
 		switch {
+		case mode == model.SourceAgyDesktop:
+			src = model.SourceAgyDesktop
 		case strings.Contains(low, "antigravity-cli"):
 			src = model.SourceAntigravity
 		case strings.Contains(low, "antigravity-acp") || strings.Contains(low, `\.t3\userdata\providers\antigravity`):
 			src = model.SourceT3Agy
+		case baseName == "antigravity" || strings.Contains(low, "agy-desktop") || strings.Contains(low, "antigravity-desktop"):
+			src = model.SourceAgyDesktop
 		case mode != "":
 			src = mode
 		}
@@ -139,6 +147,17 @@ func discoverRoots(rootOverride, mode string) []agyRootSpec {
 		if fi, err := os.Stat(cliRoot); err == nil && fi.IsDir() {
 			seenRoot[strings.ToLower(filepath.Clean(cliRoot))] = struct{}{}
 			roots = append(roots, agyRootSpec{rootDir: cliRoot, source: model.SourceAntigravity})
+		}
+	}
+
+	if mode == "" || mode == model.SourceAgyDesktop {
+		desktopRoot := filepath.Join(home, ".gemini", "antigravity")
+		if fi, err := os.Stat(desktopRoot); err == nil && fi.IsDir() {
+			low := strings.ToLower(filepath.Clean(desktopRoot))
+			if _, dup := seenRoot[low]; !dup {
+				seenRoot[low] = struct{}{}
+				roots = append(roots, agyRootSpec{rootDir: desktopRoot, source: model.SourceAgyDesktop})
+			}
 		}
 	}
 
@@ -350,6 +369,8 @@ type summaryRow struct {
 	status         string
 	parentID       string
 	appDataDir     string
+	rowSource      string
+	projectID      string
 }
 
 func readSummariesDB(dbPath string) ([]summaryRow, error) {
@@ -363,13 +384,45 @@ func readSummariesDB(dbPath string) ([]summaryRow, error) {
 	}
 	defer db.Close()
 
-	rows, err := db.Query(`
+	hasSourceCol := false
+	hasProjectCol := false
+	if infoRows, err := db.Query(`PRAGMA table_info(conversation_summaries)`); err == nil {
+		for infoRows.Next() {
+			var cid int
+			var name, ctype string
+			var notnull, pk int
+			var dflt sql.NullString
+			if err := infoRows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err == nil {
+				switch strings.ToLower(strings.TrimSpace(name)) {
+				case "source":
+					hasSourceCol = true
+				case "project_id":
+					hasProjectCol = true
+				}
+			}
+		}
+		infoRows.Close()
+	}
+
+	sourceExpr := "''"
+	if hasSourceCol {
+		sourceExpr = "COALESCE(source, '')"
+	}
+	projectExpr := "''"
+	if hasProjectCol {
+		projectExpr = "COALESCE(project_id, '')"
+	}
+
+	query := fmt.Sprintf(`
 		SELECT conversation_id, COALESCE(title, ''), COALESCE(preview, ''),
 		       COALESCE(step_count, 0), COALESCE(CAST(last_modified_time AS TEXT), ''),
 		       COALESCE(workspace_uris, ''), COALESCE(status, ''),
-		       COALESCE(parent_conversation_id, ''), COALESCE(app_data_dir, '')
+		       COALESCE(parent_conversation_id, ''), COALESCE(app_data_dir, ''),
+		       %s, %s
 		FROM conversation_summaries
-	`)
+	`, sourceExpr, projectExpr)
+
+	rows, err := db.Query(query)
 	if err != nil {
 		return nil, err
 	}
@@ -383,6 +436,7 @@ func readSummariesDB(dbPath string) ([]summaryRow, error) {
 			&r.stepCount, &r.lastModified,
 			&r.workspaceURIs, &r.status,
 			&r.parentID, &r.appDataDir,
+			&r.rowSource, &r.projectID,
 		); err != nil {
 			continue
 		}
@@ -397,10 +451,13 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 	if defaultDir == "" {
 		if home, err := os.UserHomeDir(); err == nil {
 			cliDir := filepath.Join(home, ".gemini", "antigravity-cli")
+			desktopDir := filepath.Join(home, ".gemini", "antigravity")
 			t3Dir := filepath.Join(home, ".t3", "userdata", "providers", "antigravity")
 			switch a.mode {
 			case model.SourceAntigravity, model.SourceMiraAgy:
 				defaultDir = cliDir
+			case model.SourceAgyDesktop:
+				defaultDir = desktopDir
 			case model.SourceOrcaAgy:
 				if appData := strings.TrimSpace(os.Getenv("APPDATA")); appData != "" {
 					defaultDir = cliDir + " + " + filepath.Join(appData, "orca", "agy-sessions")
@@ -410,7 +467,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			case model.SourceT3Agy:
 				defaultDir = t3Dir
 			default:
-				defaultDir = cliDir + " + " + t3Dir
+				defaultDir = cliDir + " + " + desktopDir + " + " + t3Dir
 			}
 		}
 	}
@@ -462,6 +519,23 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				tp := filepath.Join(brainDir, e.Name(), ".system_generated", "logs", "transcript.jsonl")
 				if fi, err := os.Stat(tp); err == nil && !fi.IsDir() {
 					transcriptMap[e.Name()] = tp
+				}
+			}
+		}
+
+		// Map conversations/<id>.* for desktop local-entity verification (filters CLI mirrors)
+		localConvIDs := make(map[string]struct{})
+		if root.source == model.SourceAgyDesktop {
+			convDir := filepath.Join(root.rootDir, "conversations")
+			if entries, err := os.ReadDir(convDir); err == nil {
+				for _, e := range entries {
+					name := e.Name()
+					if ext := filepath.Ext(name); ext != "" {
+						name = strings.TrimSuffix(name, ext)
+					}
+					if name != "" {
+						localConvIDs[name] = struct{}{}
+					}
 				}
 			}
 		}
@@ -519,6 +593,21 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			inDB[s.conversationID] = struct{}{}
 			tr, normTrPath, fileMod := loadTranscript(s.conversationID)
 
+			// For Antigravity Desktop (~/.gemini/antigravity), skip CLI conversations mirrored into the desktop summary DB.
+			if root.source == model.SourceAgyDesktop {
+				if strings.EqualFold(strings.TrimSpace(s.rowSource), "CORTEX_TRAJECTORY_SOURCE_CLI") {
+					continue
+				}
+				if strings.EqualFold(strings.TrimSpace(s.appDataDir), "antigravity-cli") {
+					continue
+				}
+				if strings.EqualFold(strings.TrimSpace(s.projectID), "default-cli-project") && tr == nil {
+					if _, hasLocalConv := localConvIDs[s.conversationID]; !hasLocalConv {
+						continue
+					}
+				}
+			}
+
 			// Filter out empty probe sessions (step_count == 0 and no transcript)
 			if s.stepCount == 0 && tr == nil {
 				continue
@@ -527,7 +616,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			src := root.source
 			if strings.EqualFold(s.appDataDir, "antigravity-acp") {
 				src = model.SourceT3Agy
-			} else if strings.EqualFold(s.appDataDir, "antigravity-cli") && root.source != model.SourceOrcaAgy {
+			} else if strings.EqualFold(s.appDataDir, "antigravity-cli") && root.source != model.SourceOrcaAgy && root.source != model.SourceAgyDesktop {
 				src = model.SourceAntigravity
 			}
 

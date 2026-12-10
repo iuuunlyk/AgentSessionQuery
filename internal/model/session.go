@@ -9,8 +9,9 @@ const (
 	SourceCodex       = "codex"
 	SourceClaude      = "claude"
 	SourceWorkBuddy   = "workbuddy"
-	SourceAgy         = "agy"          // query selector: antigravity + t3-agy + or-agy
-	SourceAntigravity = "antigravity"  // native Antigravity CLI
+	SourceAgy         = "agy"          // query selector: antigravity + agy-desktop + t3-agy + or-agy + mr-agy
+	SourceAntigravity = "antigravity"  // native Antigravity CLI (query selector aliases to agy family)
+	SourceAgyDesktop  = "agy-desktop"  // Antigravity Desktop App / IDE (~/.gemini/antigravity)
 	SourceCodeBuddy   = "codebuddy"    // native CodeBuddy CLI (and family query selector)
 	SourceKimi        = "kimi"         // native Kimi Code CLI (and family query selector)
 	SourceKimiDesktop = "kimi-desktop" // Kimi Desktop App (Daimon embedded runtime)
@@ -67,7 +68,7 @@ var (
 		SourceClaude, SourceT3Claude, SourceOrcaClaude, SourceMiraClaude,
 		SourceWorkBuddy,
 		SourceCodeBuddy, SourceT3CB, SourceOrcaCB,
-		SourceAntigravity, SourceT3Agy, SourceOrcaAgy, SourceMiraAgy,
+		SourceAntigravity, SourceAgyDesktop, SourceT3Agy, SourceOrcaAgy, SourceMiraAgy,
 		SourceKimi, SourceKimiDesktop, SourceT3Kimi, SourceOrcaKimi, SourceMiraKimi,
 		SourceGemini,
 	}
@@ -104,7 +105,7 @@ func SourceHost(src string) string {
 		return HostOrca
 	case IsMiraSource(src):
 		return HostMira
-	case src == SourceWorkBuddy || src == SourceKimiDesktop:
+	case src == SourceWorkBuddy || src == SourceAgyDesktop || src == SourceKimiDesktop:
 		return HostDesktop
 	case src == SourceCodex || src == SourceClaude || src == SourceCodeBuddy || src == SourceAntigravity || src == SourceKimi || src == SourceGemini:
 		return HostCLI
@@ -130,7 +131,7 @@ func SessionHost(s Session) string {
 }
 
 func IsAgyFamily(src string) bool {
-	return src == SourceAgy || src == SourceAntigravity || src == SourceT3Agy || src == SourceOrcaAgy || src == SourceMiraAgy
+	return src == SourceAgy || src == SourceAntigravity || src == SourceAgyDesktop || src == SourceT3Agy || src == SourceOrcaAgy || src == SourceMiraAgy
 }
 
 func IsClaudeFamily(src string) bool {

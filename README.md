@@ -1,8 +1,8 @@
 # AgentsSessionQuery（asq）
 
-一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.4.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
+一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.5.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
-支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、T3 Code 与 Orca 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca**、**Mira** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
+支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、桌面客户端 `agy-desktop`、T3 Code、Orca 与 Mira 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca**、**Mira** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
 ---
 
@@ -12,7 +12,7 @@
 - **百毫秒级增量查询**：首次扫描后，在 `~/.asq/cache.db` 按 `(文件路径, 修改时间, 文件大小)` 缓存单遍流式解析结果；日常查询只增量解析有变动的文件，全量跨源检索毫秒级返回。
 - **数据源严格只读**：绝不修改任何 AI 客户端的会话目录、JSONL 日志或 SQLite 数据库（全部以 `?mode=ro` 只读打开）；派生缓存独立存放在 `~/.asq/cache.db`，随时可用 `asq cache rebuild` 重建或直接删除。
 - **全来源覆盖与 T3 / Orca 归属识别**：
-  - 原生客户端：`codex`、`claude`、`workbuddy`、`codebuddy`、`antigravity`、`kimi`、`kimi-desktop`、`gemini`；
+  - 原生客户端：`codex`、`claude`、`workbuddy`、`codebuddy`、`antigravity`、`agy-desktop`、`kimi`、`kimi-desktop`、`gemini`；
   - 宿主运行态（统一 `<2字母宿主>-<3字母CLI>` 规范）：通过只读关联 `~/.t3/userdata/statev2.sqlite` 与 `%APPDATA%\orca\agent-session-domain.db`，精准区分 **T3 Code**（`t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim`）与 **Orca**（`or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim`）会话归属并同步界面中文标题；支持 `asq t3`、`asq orca`（或 `asq or`）按宿主汇总、`asq all` 联合查询全部数据源，并对 CLI 旧别名（`t3-claude` / `t3-codex` / `t3-cb` / `orca-*`）保持向后兼容。
   - 被宿主接管（`adopted`）的历史会话按最新接管宿主归属列表一行（避免重复 SessionId 与 Token 割裂），并在 `-s` / `-c` 详情与 `-AsJson` 中通过 `AdoptedFrom` 保留接管前身记录。
 - **口径精确且一致**：
@@ -55,8 +55,8 @@ flowchart LR
 | `asq claude` | 全部 Claude Code 会话（原生 + T3 + Orca） | `claude` / `t3-cld` / `or-cld` | `~/.claude/projects/**/*.jsonl` |
 | `asq workbuddy` | WorkBuddy 会话（空间、任务、子智能体） | `workbuddy` | `~/.workbuddy/workbuddy.db` + `projects/**/*.jsonl` |
 | `asq codebuddy` | 全部 CodeBuddy 会话（原生 + T3 + Orca） | `codebuddy` / `t3-cdb` / `or-cdb` | `~/.codebuddy/projects/**/*.jsonl` |
-| `asq agy` | 全部 Antigravity 会话（原生 + T3 + Orca + Mira） | `antigravity` / `t3-agy` / `or-agy` / `mr-agy` | `~/.gemini/antigravity-cli` + `%APPDATA%\orca\agy-sessions\*` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
-| `asq antigravity` | 仅原生独立 Antigravity CLI 会话 | `antigravity` | `~/.gemini/antigravity-cli`（排除 T3 / Orca 托管会话） |
+| `asq agy` / `asq antigravity` | 全部 Antigravity 会话（原生 CLI + 桌面端 + T3 + Orca + Mira） | `antigravity` / `agy-desktop` / `t3-agy` / `or-agy` / `mr-agy` | `~/.gemini/antigravity-cli` + `~/.gemini/antigravity` + `%APPDATA%\orca\agy-sessions\*` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
+| `asq agy-desktop` | 仅 Antigravity 桌面客户端会话（兼容 `agy-app` / `antigravity-desktop`） | `agy-desktop` | `~/.gemini/antigravity`（自动过滤同步过来的 CLI 镜像摘要） |
 | `asq kimi` | 全部 Kimi 会话（CLI + Desktop + T3 + Orca） | `kimi` / `kimi-desktop` / `t3-kim` / `or-kim` | `~/.kimi-code` + `%APPDATA%\kimi-desktop\daimon-share\daimon` |
 | `asq kimi-desktop` | 仅 Kimi Desktop 客户端会话（含子智能体） | `kimi-desktop` | `%APPDATA%\kimi-desktop\daimon-share\daimon` + `hosted-logical\conversations.sqlite` |
 | `asq gemini` | Google Gemini CLI 会话 | `gemini` | `~/.gemini/tmp/*/chats/session-*.json` |
@@ -77,7 +77,7 @@ flowchart LR
 | Claude Code | `claude` | `cld` | `t3-cld` | `or-cld` | `mr-cld` |
 | OpenAI Codex | `codex` | `cdx` | `t3-cdx` | `or-cdx` | `mr-cdx` |
 | CodeBuddy | `codebuddy` | `cdb` | `t3-cdb` | `or-cdb` | — |
-| Antigravity | `antigravity` | `agy` | `t3-agy` | `or-agy` | `mr-agy` |
+| Antigravity | `antigravity` / `agy-desktop` | `agy` | `t3-agy` | `or-agy` | `mr-agy` |
 | Kimi Code / Desktop | `kimi` / `kimi-desktop` | `kim` | `t3-kim` | `or-kim` | `mr-kim` |
 | Gemini CLI | `gemini` | `gem` | — | — | — |
 | WorkBuddy | `workbuddy` | `wkb` | — | — | — |
@@ -144,8 +144,8 @@ if ($userPath -notlike "*$binDir*") {
 4. **重开终端验证生效**：
 
 ```powershell
-Get-Command asq        # CommandType 应为 Application，Version 为 2.4.0.0，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.4.0
+Get-Command asq        # CommandType 应为 Application，Version 为 2.5.0.0，Source 指向 asq.exe
+asq -v                 # 应输出 asq v2.5.0
 ```
 
 ---
@@ -209,8 +209,9 @@ asq codex -g                                   # 全局最近 20 条 Codex 会�
 asq claude -g -d today                         # 今日活动的 Claude 会话（含 t3-cld / or-cld）
 asq codebuddy -g                               # 全部 CodeBuddy 会话（codebuddy + t3-cdb + or-cdb）
 asq kimi -g                                    # 全部 Kimi Code 会话（kimi + or-kim）
-asq agy -g                                     # 全部 Antigravity 会话（antigravity + t3-agy + or-agy）
-asq antigravity -g                             # 仅原生独立 CLI 的 Antigravity 会话
+asq agy -g                                     # 全部 Antigravity 会话（antigravity + agy-desktop + t3-agy + or-agy + mr-agy）
+asq antigravity -g                             # 等价 asq agy -g（仅原生 CLI 用 asq agy -host cli -g）
+asq agy-desktop -g                             # 仅 Antigravity 桌面客户端会话
 asq t3 -g                                      # T3 Code 下全部会话（t3-agy + t3-cld + t3-cdx + t3-cdb）
 asq orca -g                                    # Orca 下全部会话（亦可写 asq or -g）
 asq or-cld -g                                  # 仅 Orca 下的 Claude Code 会话
