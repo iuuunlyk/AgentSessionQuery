@@ -32,7 +32,12 @@ var (
 	reIndexFallback   = regexp.MustCompile(`"id":"([0-9a-fA-F-]{36})".*?"thread_name":"((?:\\.|[^"])*)".*?"updated_at":"([^"]+)"`)
 	reMojibakeSuspect = regexp.MustCompile(`\x{FFFD}|妞ゅ|娲伴|椤|鍗|鍐呴儴|浣庤|璧勬枡|鏍囧噯|鍘嗗彶|绾跨▼|閸|鏉|惃|鍤|顖|妫€|淇|浠樺|姒傝堪|鍏抽敭|闃屾柟`)
 	reCJK             = regexp.MustCompile(`[\x{4E00}-\x{9FA5}]`)
+	reLineTimestamp   = regexp.MustCompile(`^\{"timestamp":"([^"]+)"`)
 )
+
+// codexCachePayloadVersion gates one-time re-parse when the cached payload schema evolves.
+// v2 adds LastEventNS so cached sessions also resolve LastActivity from transcript events.
+const codexCachePayloadVersion = 2
 
 // RepairMojibake fixes historical GBK-decoded-as-UTF-8 mojibake only when suspicious patterns appear.
 func RepairMojibake(value string) string {
@@ -110,6 +115,7 @@ func loadSessionIndex(rootPath string) map[string]indexEntry {
 }
 
 type cachedCodexFile struct {
+	V             int                  `json:"v"`
 	SessionID     string               `json:"sid"`
 	Lane          string               `json:"lane"`
 	WorkspacePath string               `json:"cwd"`
@@ -118,6 +124,7 @@ type cachedCodexFile struct {
 	Tokens        model.TokenBreakdown `json:"tokens"`
 	Requests      int64                `json:"requests"`
 	Turns         int64                `json:"turns"`
+	LastEventNS   int64                `json:"last_event_ns,omitempty"`
 }
 
 type codexTotals struct {
@@ -223,6 +230,7 @@ func addCodexTotals(a, b *codexTotals) *codexTotals {
 // replacing the 3 separate file reads in PowerShell v1.7.5.
 func parseCodexTranscript(path, sessionID string) cachedCodexFile {
 	res := cachedCodexFile{
+		V:         codexCachePayloadVersion,
 		SessionID: sessionID,
 		Lane:      "Codex",
 	}
@@ -233,9 +241,17 @@ func parseCodexTranscript(path, sessionID string) cachedCodexFile {
 	var prev *codexTotals
 	var aggInput, aggOutput, aggCacheRead, aggReasoning int64
 	var requestsCount, taskStartedTurns, turnContextTurns int64
+	var lastEventNS int64
 
 	_ = adapter.ScanLines(path, func(line []byte) {
 		lineNum++
+		if m := reLineTimestamp.FindSubmatch(line); len(m) == 2 {
+			if t, err := time.Parse(time.RFC3339Nano, string(m[1])); err == nil {
+				if ns := t.UnixNano(); ns > lastEventNS {
+					lastEventNS = ns
+				}
+			}
+		}
 		wantMeta := !metaFound && lineNum <= 20 && bytes.Contains(line, []byte(`"session_meta"`))
 		wantModel := bytes.Contains(line, []byte(`"model"`))
 		wantToken := bytes.Contains(line, []byte(`token_count`))
@@ -394,6 +410,7 @@ func parseCodexTranscript(path, sessionID string) cachedCodexFile {
 	} else {
 		res.Turns = turnContextTurns
 	}
+	res.LastEventNS = lastEventNS
 	return res
 }
 
@@ -466,7 +483,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 
 		var parsed cachedCodexFile
 		if ce, ok := existingCache[normPath]; ok && ce.MtimeNS == mtimeNS && ce.Size == size {
-			if err := json.Unmarshal(ce.PayloadJSON, &parsed); err == nil && parsed.SessionID != "" {
+			if err := json.Unmarshal(ce.PayloadJSON, &parsed); err == nil && parsed.SessionID != "" && parsed.V >= codexCachePayloadVersion {
 				cacheHits++
 			} else {
 				parsed = parseCodexTranscript(path, sessionID)
@@ -489,13 +506,27 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 
 		var title, threadName string
 		var hasTitle bool
+		// LastActivity = max(transcript last event timestamp, session_index updated_at);
+		// fall back to file ModTime only when neither source yields a timestamp.
 		lastActivity := info.ModTime().Local()
+		var activityCandidates []time.Time
 		if idx, ok := indexMap[sessionID]; ok {
 			title = idx.ThreadName
 			threadName = idx.ThreadName
 			hasTitle = true
 			if !idx.UpdatedAt.IsZero() {
-				lastActivity = idx.UpdatedAt.Local()
+				activityCandidates = append(activityCandidates, idx.UpdatedAt.Local())
+			}
+		}
+		if parsed.LastEventNS > 0 {
+			activityCandidates = append(activityCandidates, time.Unix(0, parsed.LastEventNS).Local())
+		}
+		if len(activityCandidates) > 0 {
+			lastActivity = activityCandidates[0]
+			for _, candidate := range activityCandidates[1:] {
+				if candidate.After(lastActivity) {
+					lastActivity = candidate
+				}
 			}
 		}
 

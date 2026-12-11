@@ -12,7 +12,7 @@ import (
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
 )
 
-const AppVersion = "v2.5.0"
+const AppVersion = "v2.5.1"
 
 type Options struct {
 	Subcommand string // "" | "cache"

@@ -157,6 +157,21 @@ func writeTokenFallbackWarning(w io.Writer, detected bool) {
 	}
 }
 
+func utcOffsetLabel(t time.Time) string {
+	_, offset := t.Zone()
+	sign := "+"
+	if offset < 0 {
+		sign = "-"
+		offset = -offset
+	}
+	hours := offset / 3600
+	minutes := (offset % 3600) / 60
+	if minutes == 0 {
+		return fmt.Sprintf("UTC%s%d", sign, hours)
+	}
+	return fmt.Sprintf("UTC%s%d:%02d", sign, hours, minutes)
+}
+
 func writeElapsed(w io.Writer, elapsed time.Duration) {
 	totalMs := elapsed.Milliseconds()
 	line := fmt.Sprintf("本次查询耗时 %.3f秒", float64(totalMs)/1000.0)
@@ -167,6 +182,8 @@ func writeElapsed(w io.Writer, elapsed time.Duration) {
 		ms := rem % 1000
 		line += fmt.Sprintf("（%d分%d秒%d毫秒）", mins, secs, ms)
 	}
+	now := time.Now()
+	line += fmt.Sprintf(" | 查询时间: %s (%s)", now.Format("2006-01-02 15:04:05"), utcOffsetLabel(now))
 	fmt.Fprintln(w, line)
 }
 
