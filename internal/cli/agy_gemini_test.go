@@ -86,7 +86,7 @@ func TestAgyAdapterAndEmptyProbeFilter(t *testing.T) {
 		t.Fatalf("expected 1 real session (probe filtered out), got %d: %s", len(rows), out.String())
 	}
 	r := rows[0]
-	assertFieldEqual(t, "agy", "11111111-1111-1111-1111-111111111111", "Source", "t3-agy", r["Source"])
+	assertFieldEqual(t, "agy", "11111111-1111-1111-1111-111111111111", "Source", "t3.agy", r["Source"])
 	if _, hasLane := r["Lane"]; hasLane {
 		t.Errorf("agy JSON row should not contain Lane field anymore, got %#v", r["Lane"])
 	}
@@ -109,8 +109,8 @@ func TestAgyAdapterAndEmptyProbeFilter(t *testing.T) {
 		t.Fatalf("t3-agy exit=%d stderr=%s stdout=%s", code, errBuf.String(), out.String())
 	}
 	tableOut := out.String()
-	if !strings.Contains(tableOut, "Source") || !strings.Contains(tableOut, "t3-agy") {
-		t.Errorf("expected Source column with t3-agy in table output, got:\n%s", tableOut)
+	if !strings.Contains(tableOut, "Source") || !strings.Contains(tableOut, "t3.agy") {
+		t.Errorf("expected Source column with t3.agy in table output, got:\n%s", tableOut)
 	}
 	if strings.Contains(tableOut, "Lane") {
 		t.Errorf("table output should not contain Lane column, got:\n%s", tableOut)
@@ -134,7 +134,7 @@ func TestAgyAdapterAndEmptyProbeFilter(t *testing.T) {
 	if len(cliRows) != 1 {
 		t.Fatalf("expected 1 native antigravity session, got %d", len(cliRows))
 	}
-	assertFieldEqual(t, "antigravity", "22222222-2222-2222-2222-222222222222", "Source", "antigravity", cliRows[0]["Source"])
+	assertFieldEqual(t, "antigravity", "22222222-2222-2222-2222-222222222222", "Source", "sh.agy", cliRows[0]["Source"])
 }
 
 func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
@@ -192,10 +192,10 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 	if len(clRows) != 2 {
 		t.Fatalf("expected 2 claude sessions (Plan A), got %d", len(clRows))
 	}
-	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3-cld", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Source"])
+	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3.claude", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Source"])
 	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Title", "T3里的Claude标题", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Title"])
 	assertFieldEqual(t, "claude", "aaaaaaaa-1111-1111-1111-111111111111", "Status", "completed", clRows["aaaaaaaa-1111-1111-1111-111111111111"]["Status"])
-	assertFieldEqual(t, "claude", "cccccccc-3333-3333-3333-333333333333", "Source", "claude", clRows["cccccccc-3333-3333-3333-333333333333"]["Source"])
+	assertFieldEqual(t, "claude", "cccccccc-3333-3333-3333-333333333333", "Source", "sh.claude", clRows["cccccccc-3333-3333-3333-333333333333"]["Source"])
 	if st, hasSt := clRows["cccccccc-3333-3333-3333-333333333333"]["Status"]; hasSt && st != "" {
 		t.Errorf("native claude session should omit empty Status in JSON, got %#v", st)
 	}
@@ -207,8 +207,8 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("claude table exit=%d stderr=%s", code, errBuf.String())
 	}
-	if !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "t3-cld") || !strings.Contains(out.String(), "Status") || !strings.Contains(out.String(), "completed") {
-		t.Errorf("expected Source and Status columns with t3-cld completed in claude table, got:\n%s", out.String())
+	if !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "t3.claude") || !strings.Contains(out.String(), "Status") || !strings.Contains(out.String(), "completed") {
+		t.Errorf("expected Source and Status columns with t3.claude completed in claude table, got:\n%s", out.String())
 	}
 	out.Reset()
 	errBuf.Reset()
@@ -232,7 +232,7 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 		if len(t3ClRows) != 1 {
 			t.Fatalf("expected 1 %s session, got %d", selector, len(t3ClRows))
 		}
-		assertFieldEqual(t, selector, "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3-cld", t3ClRows[0]["Source"])
+		assertFieldEqual(t, selector, "aaaaaaaa-1111-1111-1111-111111111111", "Source", "t3.claude", t3ClRows[0]["Source"])
 		assertFieldEqual(t, selector, "aaaaaaaa-1111-1111-1111-111111111111", "Status", "completed", t3ClRows[0]["Status"])
 	}
 
@@ -261,7 +261,7 @@ func TestT3ClaudeAndT3CodexTagging(t *testing.T) {
 		if len(t3CxRows) != 1 {
 			t.Fatalf("expected 1 %s session, got %d", selector, len(t3CxRows))
 		}
-		assertFieldEqual(t, selector, "bbbbbbbb-2222-2222-2222-222222222222", "Source", "t3-cdx", t3CxRows[0]["Source"])
+		assertFieldEqual(t, selector, "bbbbbbbb-2222-2222-2222-222222222222", "Source", "t3.codex", t3CxRows[0]["Source"])
 		assertFieldEqual(t, selector, "bbbbbbbb-2222-2222-2222-222222222222", "Title", "T3里的Codex标题", t3CxRows[0]["Title"])
 		assertFieldEqual(t, selector, "bbbbbbbb-2222-2222-2222-222222222222", "Status", "running", t3CxRows[0]["Status"])
 	}

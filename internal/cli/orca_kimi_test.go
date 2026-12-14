@@ -85,13 +85,13 @@ func TestOrcaClaudeAdoptedCodeBuddySubagentAndEmptyTabs(t *testing.T) {
 		t.Fatalf("expected 2 claude rows, got %d", len(clRows))
 	}
 	adRow := clRows["aaaaaaaa-1111-1111-1111-111111111111"]
-	assertFieldEqual(t, "orca-cl", "aaaaaaaa", "Source", "or-cld", adRow["Source"])
+	assertFieldEqual(t, "orca-cl", "aaaaaaaa", "Source", "orca.claude", adRow["Source"])
 	assertFieldEqual(t, "orca-cl", "aaaaaaaa", "Title", "富途选股和量化", adRow["Title"])
 	assertFieldEqual(t, "orca-cl", "aaaaaaaa", "Status", "completed", adRow["Status"])
-	assertFieldEqual(t, "orca-cl", "aaaaaaaa", "AdoptedFrom", "claude -> orca", adRow["AdoptedFrom"])
+	assertFieldEqual(t, "orca-cl", "aaaaaaaa", "AdoptedFrom", "sh.claude -> orca", adRow["AdoptedFrom"])
 
 	natRow := clRows["bbbbbbbb-2222-2222-2222-222222222222"]
-	assertFieldEqual(t, "native-cl", "bbbbbbbb", "Source", "claude", natRow["Source"])
+	assertFieldEqual(t, "native-cl", "bbbbbbbb", "Source", "sh.claude", natRow["Source"])
 	if _, hasAF := natRow["AdoptedFrom"]; hasAF {
 		t.Errorf("pure native claude should omit AdoptedFrom, got %#v", natRow["AdoptedFrom"])
 	}
@@ -113,7 +113,7 @@ func TestOrcaClaudeAdoptedCodeBuddySubagentAndEmptyTabs(t *testing.T) {
 	// Detail view `-s aaaaaaaa` displays Source: or-cld and AdoptedFrom: claude -> orca
 	out.Reset()
 	code = Run([]string{"claude", "-RootPath", claudeRoot, "-s", "aaaaaaaa", "-CachePath", cachePath}, &out, &errBuf)
-	if code != 0 || !strings.Contains(out.String(), "Source:") || !strings.Contains(out.String(), "or-cld") || !strings.Contains(out.String(), "AdoptedFrom:") || !strings.Contains(out.String(), "claude -> orca") {
+	if code != 0 || !strings.Contains(out.String(), "Source:") || !strings.Contains(out.String(), "orca.claude") || !strings.Contains(out.String(), "AdoptedFrom:") || !strings.Contains(out.String(), "sh.claude -> orca") {
 		t.Errorf("detail -s view missing Orca adopted metadata (code=%d):\n%s", code, out.String())
 	}
 
@@ -143,10 +143,10 @@ func TestOrcaClaudeAdoptedCodeBuddySubagentAndEmptyTabs(t *testing.T) {
 	if len(cbRows) != 2 {
 		t.Fatalf("expected 2 or-cdb rows (main + subagent), got %d: %s", len(cbRows), out.String())
 	}
-	assertFieldEqual(t, "or-cdb", "main", "Source", "or-cdb", cbRows["01a22fa4-0000-0000-0000-000000000001"]["Source"])
+	assertFieldEqual(t, "or-cdb", "main", "Source", "orca.codebuddy", cbRows["01a22fa4-0000-0000-0000-000000000001"]["Source"])
 	assertFieldEqual(t, "or-cdb", "main", "Title", "Orca里的CB任务", cbRows["01a22fa4-0000-0000-0000-000000000001"]["Title"])
 	assertFieldEqual(t, "or-cdb", "main", "Status", "running", cbRows["01a22fa4-0000-0000-0000-000000000001"]["Status"])
-	assertFieldEqual(t, "or-cdb", "sub", "Source", "or-cdb", cbRows["agent-xyz99999"]["Source"])
+	assertFieldEqual(t, "or-cdb", "sub", "Source", "orca.codebuddy", cbRows["agent-xyz99999"]["Source"])
 }
 
 func TestKimiAdapterOrcaTitleOverrideAndUsageScopes(t *testing.T) {
@@ -236,7 +236,7 @@ func TestKimiAdapterOrcaTitleOverrideAndUsageScopes(t *testing.T) {
 	}
 
 	r1 := rows["session_baaceb85-8637-4db8-ab24-29e33f0a3a89"]
-	assertFieldEqual(t, "kimi-orca", "baaceb85", "Source", "or-kim", r1["Source"])
+	assertFieldEqual(t, "kimi-orca", "baaceb85", "Source", "orca.kimi", r1["Source"])
 	assertFieldEqual(t, "kimi-orca", "baaceb85", "Title", "Boss投递", r1["Title"])
 	assertFieldEqual(t, "kimi-orca", "baaceb85", "Model", "kimi-code/k3-256k", r1["Model"])
 	assertFieldEqual(t, "kimi-orca", "baaceb85", "Status", "completed", r1["Status"])
@@ -252,7 +252,7 @@ func TestKimiAdapterOrcaTitleOverrideAndUsageScopes(t *testing.T) {
 	}
 
 	r2 := rows["session_native00-0000-0000-0000-000000000002"]
-	assertFieldEqual(t, "kimi-native", "native00", "Source", "kimi", r2["Source"])
+	assertFieldEqual(t, "kimi-native", "native00", "Source", "sh.kimi", r2["Source"])
 	assertFieldEqual(t, "kimi-native", "native00", "Title", "原生Kimi排查日志", r2["Title"])
 	assertFieldEqual(t, "kimi-native", "native00", "Status", "cancelled", r2["Status"])
 
@@ -263,8 +263,8 @@ func TestKimiAdapterOrcaTitleOverrideAndUsageScopes(t *testing.T) {
 		t.Fatalf("or-kim exit=%d stderr=%s", code, errBuf.String())
 	}
 	orRows := parseJSONArrayOrObject(t, out.Bytes())
-	if len(orRows) != 1 || orRows[0]["Source"] != "or-kim" {
-		t.Fatalf("expected 1 or-kim session, got: %s", out.String())
+	if len(orRows) != 1 || orRows[0]["Source"] != "orca.kimi" {
+		t.Fatalf("expected 1 orca.kimi session, got: %s", out.String())
 	}
 	out.Reset()
 	code = Run([]string{"kimi", "-RootPath", kimiRoot, "-Global", "-CachePath", cachePath}, &out, &errBuf)
@@ -276,14 +276,14 @@ func TestKimiAdapterOrcaTitleOverrideAndUsageScopes(t *testing.T) {
 	for raw, want := range map[string]string{
 		"or":             "orca",
 		"orca":           "orca",
-		"orca-claude":    "or-cld",
-		"orca-codex":     "or-cdx",
-		"orca-codebuddy": "or-cdb",
-		"orca-agy":       "or-agy",
-		"orca-kimi":      "or-kim",
-		"t3-claude":      "t3-cld",
-		"t3-codex":       "t3-cdx",
-		"t3-cb":          "t3-cdb",
+		"orca-claude":    "orca.claude",
+		"orca-codex":     "orca.codex",
+		"orca-codebuddy": "orca.codebuddy",
+		"orca-agy":       "orca.agy",
+		"orca-kimi":      "orca.kimi",
+		"t3-claude":      "t3.claude",
+		"t3-codex":       "t3.codex",
+		"t3-cb":          "t3.codebuddy",
 	} {
 		opts, err := ParseArgs([]string{raw, "-g"}, time.Now())
 		if err != nil {
@@ -361,10 +361,10 @@ func TestOrcaAntigravitySplitFromNative(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("expected 2 agy rows, got %d: %s", len(rows), out.String())
 	}
-	assertFieldEqual(t, "agy-orca", "2a81b5b2", "Source", "or-agy", rows["2a81b5b2-24aa-4a25-b3e1-f899dbda0bc5"]["Source"])
+	assertFieldEqual(t, "agy-orca", "2a81b5b2", "Source", "orca.agy", rows["2a81b5b2-24aa-4a25-b3e1-f899dbda0bc5"]["Source"])
 	assertFieldEqual(t, "agy-orca", "2a81b5b2", "Title", "Boss岗位筛选与简历投递", rows["2a81b5b2-24aa-4a25-b3e1-f899dbda0bc5"]["Title"])
 	assertFieldEqual(t, "agy-orca", "2a81b5b2", "Status", "running", rows["2a81b5b2-24aa-4a25-b3e1-f899dbda0bc5"]["Status"])
-	assertFieldEqual(t, "agy-native", "99999999", "Source", "antigravity", rows["99999999-aaaa-bbbb-cccc-dddddddddddd"]["Source"])
+	assertFieldEqual(t, "agy-native", "99999999", "Source", "sh.agy", rows["99999999-aaaa-bbbb-cccc-dddddddddddd"]["Source"])
 
 	// `asq antigravity` is unified with `asq agy` and returns BOTH or-agy and antigravity
 	out.Reset()
@@ -395,8 +395,8 @@ func TestOrcaAntigravitySplitFromNative(t *testing.T) {
 		t.Fatalf("or-agy exit=%d stderr=%s", code, errBuf.String())
 	}
 	orRows := parseJSONArrayOrObject(t, out.Bytes())
-	if len(orRows) != 1 || orRows[0]["SessionId"] != "2a81b5b2-24aa-4a25-b3e1-f899dbda0bc5" || orRows[0]["Source"] != "or-agy" {
-		t.Fatalf("expected only or-agy row, got: %s", out.String())
+	if len(orRows) != 1 || orRows[0]["SessionId"] != "2a81b5b2-24aa-4a25-b3e1-f899dbda0bc5" || orRows[0]["Source"] != "orca.agy" {
+		t.Fatalf("expected only orca.agy row, got: %s", out.String())
 	}
 }
 
@@ -522,7 +522,7 @@ func TestKimiDesktopAdapterDBMetaCompatAndSubagents(t *testing.T) {
 	}
 
 	rV2 := rows["conv-8486cdfdb3c9cde053bb877e"]
-	assertFieldEqual(t, "kd-v2", "8486cdfd", "Source", "kimi-desktop", rV2["Source"])
+	assertFieldEqual(t, "kd-v2", "8486cdfd", "Source", "app.kimiwork", rV2["Source"])
 	assertFieldEqual(t, "kd-v2", "8486cdfd", "Title", "解析 token-dashboard 仓库", rV2["Title"])
 	assertFieldEqual(t, "kd-v2", "8486cdfd", "Model", "k3-agent", rV2["Model"])
 	assertFieldEqual(t, "kd-v2", "8486cdfd", "Status", "completed", rV2["Status"])
@@ -536,14 +536,14 @@ func TestKimiDesktopAdapterDBMetaCompatAndSubagents(t *testing.T) {
 	if rSub == nil {
 		t.Fatalf("missing subagent row agent-0-8486cdfdb3c9cde053bb877e in: %s", out.String())
 	}
-	assertFieldEqual(t, "kd-sub", "ag-0-8486", "Source", "kimi-desktop", rSub["Source"])
+	assertFieldEqual(t, "kd-sub", "ag-0-8486", "Source", "app.kimiwork", rSub["Source"])
 	assertFieldEqual(t, "kd-sub", "ag-0-8486", "IsSubagent", true, rSub["IsSubagent"])
 	assertFieldEqual(t, "kd-sub", "ag-0-8486", "ParentSessionId", "conv-8486cdfdb3c9cde053bb877e", rSub["ParentSessionId"])
 	assertFieldEqual(t, "kd-sub", "ag-0-8486", "Title", "子任务：检查目录结构", rSub["Title"])
 	assertFieldEqual(t, "kd-sub", "ag-0-8486", "Tokens", float64(2600), rSub["Tokens"])
 
 	rV1 := rows["conv-ba84e1d70dde76d784d9446d"]
-	assertFieldEqual(t, "kd-v1", "ba84e1d7", "Source", "kimi-desktop", rV1["Source"])
+	assertFieldEqual(t, "kd-v1", "ba84e1d7", "Source", "app.kimiwork", rV1["Source"])
 	assertFieldEqual(t, "kd-v1", "ba84e1d7", "Title", "比较两个技能有什么区别？", rV1["Title"])
 	assertFieldEqual(t, "kd-v1", "ba84e1d7", "WorkspacePath", `C:\Users\demo\workspace`, rV1["WorkspacePath"])
 	assertFieldEqual(t, "kd-v1", "ba84e1d7", "Status", "failed", rV1["Status"])
@@ -563,7 +563,7 @@ func TestKimiDesktopAdapterDBMetaCompatAndSubagents(t *testing.T) {
 	// Table view strips conv- prefix and uses ag-0-8486 short ID; detail -s lookup by short ID works
 	out.Reset()
 	code = Run([]string{"kimi", "-RootPath", desktopRoot, "-Global", "-CachePath", cachePath}, &out, &errBuf)
-	if code != 0 || !strings.Contains(out.String(), "8486cdfd") || !strings.Contains(out.String(), "ag-0-8486") || !strings.Contains(out.String(), "kimi-desktop") {
+	if code != 0 || !strings.Contains(out.String(), "8486cdfd") || !strings.Contains(out.String(), "ag-0-8486") || !strings.Contains(out.String(), "app.kimiwork") {
 		t.Fatalf("kimi table output unexpected (code=%d):\n%s", code, out.String())
 	}
 	out.Reset()
@@ -573,10 +573,10 @@ func TestKimiDesktopAdapterDBMetaCompatAndSubagents(t *testing.T) {
 	}
 
 	// Verify aliases
-	for _, al := range []string{"kimi-desktop", "km-desk", "kimi-desk", "kimi-app"} {
+	for _, al := range []string{"kimi-desktop", "km-desk", "kimi-desk", "kimi-app", "app.kimiwork", "app/kimiwork"} {
 		opts, err := ParseArgs([]string{al, "-g"}, time.Now())
-		if err != nil || opts.Source != "kimi-desktop" {
-			t.Fatalf("ParseArgs(%s) want kimi-desktop, got %q (err=%v)", al, opts.Source, err)
+		if err != nil || opts.Source != "app.kimiwork" {
+			t.Fatalf("ParseArgs(%s) want app.kimiwork, got %q (err=%v)", al, opts.Source, err)
 		}
 	}
 }

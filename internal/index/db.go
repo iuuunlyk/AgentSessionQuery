@@ -16,7 +16,7 @@ import (
 )
 
 // CacheSchemaVersion bumps whenever parser or index schema changes to auto-invalidate stale cache.
-const CacheSchemaVersion = 5
+const CacheSchemaVersion = 6
 
 // FileFingerprint uniquely tracks whether a source file changed on disk.
 type FileFingerprint struct {
@@ -397,6 +397,7 @@ func FilterAndSort(all []model.Session, spec model.QuerySpec, screenCap int) mod
 		// -q fuzzy search
 		if queryLower != "" {
 			if !strings.Contains(strings.ToLower(s.SessionID), queryLower) &&
+				!strings.Contains(strings.ToLower(s.OrcaSessionID), queryLower) &&
 				!strings.Contains(strings.ToLower(s.Title), queryLower) &&
 				!strings.Contains(strings.ToLower(s.NativeTitle), queryLower) &&
 				!strings.Contains(strings.ToLower(s.WorkspacePath), queryLower) {

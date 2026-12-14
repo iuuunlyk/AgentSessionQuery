@@ -95,9 +95,9 @@ func TestAgyDesktopAdapterAndCLIMirrorFilter(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing main desktop session in %s", out.String())
 	}
-	assertFieldEqual(t, "agy-desktop", "45dc48f6", "Source", "agy-desktop", mainRow["Source"])
+	assertFieldEqual(t, "agy-desktop", "45dc48f6", "Source", "app.agy", mainRow["Source"])
 	assertFieldEqual(t, "agy-desktop", "45dc48f6", "Engine", "agy", mainRow["Engine"])
-	assertFieldEqual(t, "agy-desktop", "45dc48f6", "Host", "desktop", mainRow["Host"])
+	assertFieldEqual(t, "agy-desktop", "45dc48f6", "Host", "app", mainRow["Host"])
 	assertFieldEqual(t, "agy-desktop", "45dc48f6", "Model", "claude-opus-5-5-medium", mainRow["Model"])
 	assertFieldEqual(t, "agy-desktop", "45dc48f6", "Tokens", float64(13800), mainRow["Tokens"])
 	assertFieldEqual(t, "agy-desktop", "45dc48f6", "Requests", float64(1), mainRow["Requests"])
@@ -107,7 +107,7 @@ func TestAgyDesktopAdapterAndCLIMirrorFilter(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing subagent desktop session in %s", out.String())
 	}
-	assertFieldEqual(t, "agy-desktop-sub", "77777777", "Source", "agy-desktop", subRow["Source"])
+	assertFieldEqual(t, "agy-desktop-sub", "77777777", "Source", "app.agy", subRow["Source"])
 	assertFieldEqual(t, "agy-desktop-sub", "77777777", "WorkspacePath", `D:\Demo\DesktopProj`, subRow["WorkspacePath"])
 
 	// 2) `--main-only` hides desktop subagent
@@ -147,8 +147,8 @@ func TestAgyDesktopAdapterAndCLIMirrorFilter(t *testing.T) {
 		t.Fatalf("agy-desktop -s exit=%d stderr=%s", code, errBuf.String())
 	}
 	detail := out.String()
-	if !strings.Contains(detail, "Source:           agy-desktop") {
-		t.Fatalf("expected Source: agy-desktop in detail view:\n%s", detail)
+	if !strings.Contains(detail, "Source:           app.agy") {
+		t.Fatalf("expected Source: app.agy in detail view:\n%s", detail)
 	}
 	if strings.Contains(detail, "ResumeCommand:") {
 		t.Fatalf("desktop detail view should not contain ResumeCommand:\n%s", detail)

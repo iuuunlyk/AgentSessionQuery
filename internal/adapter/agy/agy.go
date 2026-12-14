@@ -490,7 +490,23 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			better := sess.LastActivity.After(prev.LastActivity) ||
 				(sess.LastActivity.Equal(prev.LastActivity) && (sess.Tokens.Total > prev.Tokens.Total || sess.Requests > prev.Requests))
 			if better {
+				if sess.OrcaSessionID == "" && prev.OrcaSessionID != "" {
+					sess.OrcaSessionID = prev.OrcaSessionID
+					sess.OrcaTitle = prev.OrcaTitle
+					sess.OrcaActive = prev.OrcaActive
+					sess.OrcaRewound = prev.OrcaRewound
+					sess.OrcaSegmentCount = prev.OrcaSegmentCount
+					sess.OrcaSwitches = prev.OrcaSwitches
+				}
 				allSessions[idx] = sess
+			} else if prev.OrcaSessionID == "" && sess.OrcaSessionID != "" {
+				prev.OrcaSessionID = sess.OrcaSessionID
+				prev.OrcaTitle = sess.OrcaTitle
+				prev.OrcaActive = sess.OrcaActive
+				prev.OrcaRewound = sess.OrcaRewound
+				prev.OrcaSegmentCount = sess.OrcaSegmentCount
+				prev.OrcaSwitches = sess.OrcaSwitches
+				allSessions[idx] = prev
 			}
 			return
 		}
@@ -636,6 +652,10 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			fallbackTitle := ""
 			status := normalizeStatus(s.status)
 			adoptedFrom := ""
+			var orcaSID, orcaTitle string
+			var orcaActive, orcaRewound bool
+			var orcaSegCount int
+			var orcaSwitches []model.OrcaSwitchEvent
 
 			if src == model.SourceT3Agy && t3Idx != nil {
 				if tTitle := t3Idx.LookupTitle("antigravity", s.conversationID); tTitle != "" {
@@ -650,6 +670,12 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				if hm.Matched {
 					src = hm.Source
 					adoptedFrom = hm.AdoptedFrom
+					orcaSID = hm.OrcaSessionID
+					orcaTitle = hm.OrcaTitle
+					orcaActive = hm.OrcaActive
+					orcaRewound = hm.OrcaRewound
+					orcaSegCount = hm.OrcaSegmentCount
+					orcaSwitches = hm.OrcaSwitches
 					if hm.Title != "" {
 						title = hm.Title
 					}
@@ -713,9 +739,15 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				LastActivity:    lastAct,
 				Model:           modelName,
 				HasModel:        modelName != "",
-				Status:          status,
-				AdoptedFrom:     adoptedFrom,
-				Tokens:          tokens,
+				Status:           status,
+				AdoptedFrom:      adoptedFrom,
+				OrcaSessionID:    orcaSID,
+				OrcaTitle:        orcaTitle,
+				OrcaActive:       orcaActive,
+				OrcaRewound:      orcaRewound,
+				OrcaSegmentCount: orcaSegCount,
+				OrcaSwitches:     orcaSwitches,
+				Tokens:           tokens,
 				TokenSource:     "transcript",
 				Requests:        reqs,
 				Turns:           turns,
@@ -739,6 +771,10 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			wsPath := ""
 			status := ""
 			adoptedFrom := ""
+			var orcaSID, orcaTitle string
+			var orcaActive, orcaRewound bool
+			var orcaSegCount int
+			var orcaSwitches []model.OrcaSwitchEvent
 			if src == model.SourceT3Agy && t3Idx != nil {
 				title = t3Idx.LookupTitle("antigravity", cid)
 			} else if (src == model.SourceAntigravity || src == model.SourceOrcaAgy) && (orcaIdx != nil || miraIdx != nil) {
@@ -750,6 +786,12 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				if hm.Matched {
 					src = hm.Source
 					adoptedFrom = hm.AdoptedFrom
+					orcaSID = hm.OrcaSessionID
+					orcaTitle = hm.OrcaTitle
+					orcaActive = hm.OrcaActive
+					orcaRewound = hm.OrcaRewound
+					orcaSegCount = hm.OrcaSegmentCount
+					orcaSwitches = hm.OrcaSwitches
 					title = hm.Title
 					fallbackTitle = hm.FallbackTitle
 					if hm.Workdir != "" {
@@ -784,9 +826,15 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				LastActivity:   lastAct,
 				Model:          tr.Model,
 				HasModel:       tr.Model != "",
-				Status:         status,
-				AdoptedFrom:    adoptedFrom,
-				Tokens:         tr.Tokens,
+				Status:           status,
+				AdoptedFrom:      adoptedFrom,
+				OrcaSessionID:    orcaSID,
+				OrcaTitle:        orcaTitle,
+				OrcaActive:       orcaActive,
+				OrcaRewound:      orcaRewound,
+				OrcaSegmentCount: orcaSegCount,
+				OrcaSwitches:     orcaSwitches,
+				Tokens:           tr.Tokens,
 				TokenSource:    "transcript",
 				Requests:       tr.Requests,
 				Turns:          tr.Turns,

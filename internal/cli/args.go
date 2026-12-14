@@ -12,7 +12,7 @@ import (
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
 )
 
-const AppVersion = "v2.5.1"
+const AppVersion = "v2.6.0"
 
 type Options struct {
 	Subcommand string // "" | "cache"
@@ -73,60 +73,163 @@ type paramSpec struct {
 }
 
 var canonicalSources = []string{
-	"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "agy-desktop", "kimi", "kimi-desktop", "gemini",
-	"t3", "t3-cld", "t3-cdx", "t3-cdb", "t3-agy", "t3-kim",
-	"orca", "or-cld", "or-cdx", "or-cdb", "or-agy", "or-kim",
-	"mira", "mr-cld", "mr-cdx", "mr-agy", "mr-kim",
-	"all",
+	// Family & entry query selectors
+	"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "kimi", "gemini",
+	"sh", "app", "t3", "orca", "mira", "all",
+	// Concrete v4.4 <entry>.<harness> sources
+	"sh.codex", "sh.claude", "sh.codebuddy", "sh.agy", "sh.kimi", "sh.gemini",
+	"app.workbuddy", "app.agy", "app.kimiwork",
+	"t3.agy", "t3.claude", "t3.codex", "t3.codebuddy", "t3.kimi",
+	"orca.agy", "orca.claude", "orca.codex", "orca.codebuddy", "orca.kimi",
+	"mira.agy", "mira.claude", "mira.codex", "mira.kimi",
 }
 
+// sourceAliases maps legacy names, short forms, and normalized slash forms (after '/' -> '.')
+// to canonical v4.4 <entry>.<harness> or family/entry selectors.
 var sourceAliases = map[string]string{
-	"t3-claude":        "t3-cld",
-	"t3-codex":         "t3-cdx",
-	"t3-cb":            "t3-cdb",
-	"t3-codebuddy":     "t3-cdb",
-	"t3-antigravity":   "t3-agy",
-	"t3-kimi":          "t3-kim",
+	// Entry-level positional aliases
+	"cli":     "sh",
+	"desktop": "app",
+	// T3 legacy & short aliases
+	"t3-claude":      "t3.claude",
+	"t3-cld":         "t3.claude",
+	"t3.cld":         "t3.claude",
+	"t3-codex":       "t3.codex",
+	"t3-cdx":         "t3.codex",
+	"t3.cdx":         "t3.codex",
+	"t3-cb":          "t3.codebuddy",
+	"t3-cdb":         "t3.codebuddy",
+	"t3-codebuddy":   "t3.codebuddy",
+	"t3.cb":          "t3.codebuddy",
+	"t3.cdb":         "t3.codebuddy",
+	"t3-agy":         "t3.agy",
+	"t3-antigravity": "t3.agy",
+	"t3.antigravity": "t3.agy",
+	"t3-kim":         "t3.kimi",
+	"t3-kimi":        "t3.kimi",
+	"t3.kim":         "t3.kimi",
+
+	// Orca legacy & short aliases
 	"or":               "orca",
-	"orca-claude":      "or-cld",
-	"or-claude":        "or-cld",
-	"orca-codex":       "or-cdx",
-	"or-codex":         "or-cdx",
-	"orca-codebuddy":   "or-cdb",
-	"orca-cb":          "or-cdb",
-	"or-codebuddy":     "or-cdb",
-	"or-cb":            "or-cdb",
-	"orca-antigravity": "or-agy",
-	"orca-agy":         "or-agy",
-	"or-antigravity":   "or-agy",
-	"orca-kimi":        "or-kim",
-	"or-kimi":          "or-kim",
+	"or-cld":           "orca.claude",
+	"or-claude":        "orca.claude",
+	"orca-claude":      "orca.claude",
+	"orca-cld":         "orca.claude",
+	"or.cld":           "orca.claude",
+	"or.claude":        "orca.claude",
+	"orca.cld":         "orca.claude",
+	"or-cdx":           "orca.codex",
+	"or-codex":         "orca.codex",
+	"orca-codex":       "orca.codex",
+	"orca-cdx":         "orca.codex",
+	"or.cdx":           "orca.codex",
+	"or.codex":         "orca.codex",
+	"orca.cdx":         "orca.codex",
+	"or-cdb":           "orca.codebuddy",
+	"or-cb":            "orca.codebuddy",
+	"or-codebuddy":     "orca.codebuddy",
+	"orca-codebuddy":   "orca.codebuddy",
+	"orca-cb":          "orca.codebuddy",
+	"orca-cdb":         "orca.codebuddy",
+	"or.cdb":           "orca.codebuddy",
+	"or.cb":            "orca.codebuddy",
+	"or.codebuddy":     "orca.codebuddy",
+	"orca.cb":          "orca.codebuddy",
+	"orca.cdb":         "orca.codebuddy",
+	"or-agy":           "orca.agy",
+	"or-antigravity":   "orca.agy",
+	"orca-agy":         "orca.agy",
+	"orca-antigravity": "orca.agy",
+	"or.agy":           "orca.agy",
+	"or.antigravity":   "orca.agy",
+	"orca.antigravity": "orca.agy",
+	"or-kim":           "orca.kimi",
+	"or-kimi":          "orca.kimi",
+	"orca-kimi":        "orca.kimi",
+	"orca-kim":         "orca.kimi",
+	"or.kim":           "orca.kimi",
+	"or.kimi":          "orca.kimi",
+	"orca.kim":         "orca.kimi",
+
+	// Mira legacy & short aliases
 	"mr":               "mira",
 	"mirasim":          "mira",
-	"mira-claude":      "mr-cld",
-	"mr-claude":        "mr-cld",
-	"mira-codex":       "mr-cdx",
-	"mr-codex":         "mr-cdx",
-	"mira-antigravity": "mr-agy",
-	"mira-agy":         "mr-agy",
-	"mr-antigravity":   "mr-agy",
-	"mira-kimi":        "mr-kim",
-	"mr-kimi":          "mr-kim",
-	"agy-app":             "agy-desktop",
-	"agy-desk":            "agy-desktop",
-	"antigravity-desktop": "agy-desktop",
-	"antigravity-app":     "agy-desktop",
-	"antigravity-desk":    "agy-desktop",
+	"mr-cld":           "mira.claude",
+	"mr-claude":        "mira.claude",
+	"mira-claude":      "mira.claude",
+	"mira-cld":         "mira.claude",
+	"mr.cld":           "mira.claude",
+	"mr.claude":        "mira.claude",
+	"mira.cld":         "mira.claude",
+	"mr-cdx":           "mira.codex",
+	"mr-codex":         "mira.codex",
+	"mira-codex":       "mira.codex",
+	"mira-cdx":         "mira.codex",
+	"mr.cdx":           "mira.codex",
+	"mr.codex":         "mira.codex",
+	"mira.cdx":         "mira.codex",
+	"mr-agy":           "mira.agy",
+	"mr-antigravity":   "mira.agy",
+	"mira-agy":         "mira.agy",
+	"mira-antigravity": "mira.agy",
+	"mr.agy":           "mira.agy",
+	"mr.antigravity":   "mira.agy",
+	"mira.antigravity": "mira.agy",
+	"mr-kim":           "mira.kimi",
+	"mr-kimi":          "mira.kimi",
+	"mira-kimi":        "mira.kimi",
+	"mira-kim":         "mira.kimi",
+	"mr.kim":           "mira.kimi",
+	"mr.kimi":          "mira.kimi",
+	"mira.kim":         "mira.kimi",
+
+	// Native CLI (sh.*) & Desktop (app.*) aliases
+	"sh.antigravity":      "sh.agy",
+	"cli.agy":             "sh.agy",
+	"cli.antigravity":     "sh.agy",
+	"sh.cld":              "sh.claude",
+	"cli.claude":          "sh.claude",
+	"cli.cld":             "sh.claude",
+	"sh.cdx":              "sh.codex",
+	"cli.codex":           "sh.codex",
+	"cli.cdx":             "sh.codex",
+	"sh.cdb":              "sh.codebuddy",
+	"sh.cb":               "sh.codebuddy",
+	"cli.codebuddy":       "sh.codebuddy",
+	"cli.cdb":             "sh.codebuddy",
+	"cli.cb":              "sh.codebuddy",
+	"sh.kim":              "sh.kimi",
+	"cli.kimi":            "sh.kimi",
+	"cli.kim":             "sh.kimi",
+	"sh.gem":              "sh.gemini",
+	"cli.gemini":          "sh.gemini",
+	"cli.gem":             "sh.gemini",
+	"agy-desktop":         "app.agy",
+	"agy-app":             "app.agy",
+	"agy-desk":            "app.agy",
+	"antigravity-desktop": "app.agy",
+	"antigravity-app":     "app.agy",
+	"antigravity-desk":    "app.agy",
+	"app.antigravity":     "app.agy",
+	"desktop.agy":         "app.agy",
 	"kimi-code":           "kimi",
-	"km-desk":             "kimi-desktop",
-	"kimi-desk":           "kimi-desktop",
-	"kimi-app":            "kimi-desktop",
+	"kimi-desktop":        "app.kimiwork",
+	"km-desk":             "app.kimiwork",
+	"kimi-desk":           "app.kimiwork",
+	"kimi-app":            "app.kimiwork",
+	"app.kimi":            "app.kimiwork",
+	"app.kimi-desktop":    "app.kimiwork",
+	"desktop.kimi":        "app.kimiwork",
+	"desktop.kimiwork":    "app.kimiwork",
+	"app.wkb":             "app.workbuddy",
+	"desktop.workbuddy":   "app.workbuddy",
 }
 
 var hostAliases = map[string]string{
-	"cli":     model.HostCLI,
-	"desktop": model.HostDesktop,
-	"app":     model.HostDesktop,
+	"sh":      model.HostSh,
+	"cli":     model.HostSh,
+	"app":     model.HostApp,
+	"desktop": model.HostApp,
 	"t3":      model.HostT3,
 	"orca":    model.HostOrca,
 	"or":      model.HostOrca,
@@ -147,6 +250,7 @@ var engineAliases = map[string]string{
 	"agy":         model.EngineAgy,
 	"antigravity": model.EngineAgy,
 	"kimi":        model.EngineKimi,
+	"kimiwork":    model.EngineKimi,
 	"kim":         model.EngineKimi,
 	"gemini":      model.EngineGemini,
 	"gem":         model.EngineGemini,
@@ -155,7 +259,7 @@ var engineAliases = map[string]string{
 var paramTable = []paramSpec{
 	{name: "Source", position: 0, validValues: canonicalSources},
 	{name: "Limit", aliases: []string{"n"}, position: 1, example: "例如 -n 20"},
-	{name: "Host", position: -1, example: "例如 -host cli 或 -host cli,desktop"},
+	{name: "Host", position: -1, example: "例如 -host sh 或 -host sh,app"},
 	{name: "Ai", aliases: []string{"engine", "agent"}, position: -1, example: "例如 -ai kimi 或 -ai claude,codex"},
 	{name: "RootPath", position: -1, example: `例如 -RootPath D:\sessions`},
 	{name: "DbPath", position: -1, example: `例如 -DbPath C:\Users\me\.workbuddy\workbuddy.db`},
@@ -361,11 +465,25 @@ func validateSpecValue(spec *paramSpec, val string) (string, bool) {
 		return canon, true
 	}
 	if spec.name == "Source" {
-		if mapped, ok := sourceAliases[strings.ToLower(strings.TrimSpace(val))]; ok {
+		norm := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(val)), "/", ".")
+		if canon, ok := findValidCI(spec.validValues, norm); ok {
+			return canon, true
+		}
+		if mapped, ok := sourceAliases[norm]; ok {
 			return mapped, true
 		}
 	}
 	return "", false
+}
+
+func invalidSpecValueError(spec *paramSpec, label string) error {
+	if spec.name == "Source" {
+		return argErr(
+			"%s 只能是：家族（codex / claude / workbuddy / codebuddy / agy / kimi / gemini）、入口（sh / app / t3 / orca / mira / all，兼容 cli / desktop / or / mr）或细分来源（<入口>.<内核>，如 orca.agy、sh.codex、app.kimiwork；兼容斜杠与旧缩写）",
+			label,
+		)
+	}
+	return argErr("%s 只能填：%s", label, strings.Join(spec.validValues, " / "))
 }
 
 // ParseArgs parses CLI arguments with v1.7.5-compatible Chinese guardrails.
@@ -450,7 +568,7 @@ func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 				if len(slot.validValues) > 0 {
 					canon, ok := validateSpecValue(slot, tok)
 					if !ok {
-						return nil, argErr("%s 只能是：%s", slot.name, strings.Join(slot.validValues, " / "))
+						return nil, invalidSpecValueError(slot, slot.name)
 					}
 					tok = canon
 				}
@@ -536,7 +654,7 @@ func ParseArgs(rawArgs []string, now time.Time) (*Options, error) {
 		if len(spec.validValues) > 0 {
 			canon, ok := validateSpecValue(spec, val)
 			if !ok {
-				return nil, argErr("%s 只能填：%s", tok, strings.Join(spec.validValues, " / "))
+				return nil, invalidSpecValueError(spec, tok)
 			}
 			val = canon
 		}
@@ -667,49 +785,39 @@ func HelpText() string {
   asq cache <status|rebuild>
 
 正交双维筛选（参数不区分大小写，支持逗号多选，可省略来源直接使用）:
-  -host <载体>    按运行载体/宿主筛选：cli / desktop（别名 app）/ t3 / orca（别名 or）/ mira（别名 mr）
-  -ai <智能体>    按智能体内核筛选：codex / claude / workbuddy / codebuddy / agy / kimi / gemini
-                  （兼容 -engine / -agent 别名，及 antigravity / cld / cdx / cdb / kim / gem / wkb 简写）
+  -host <入口>    按交互入口/宿主筛选：sh（别名 cli）/ app（别名 desktop）/ t3 / orca（别名 or）/ mira（别名 mr）
+  -ai <内核>      按智能体内核筛选：codex / claude / workbuddy / codebuddy / agy / kimi / gemini
+                  （兼容 -engine / -agent 别名，及 antigravity / kimiwork / cld / cdx / cdb / kim / gem / wkb 简写）
 
-原生与家族来源（高频快捷入口，与 -host / -ai 完全兼容）:
-  codex        查询本机 Codex 会话（含原生 codex、t3-cdx 与 or-cdx）
-  claude       查询本机 Claude Code 会话（含原生 claude、t3-cld 与 or-cld）
-  workbuddy    查询本机 WorkBuddy 会话（~/.workbuddy/workbuddy.db，只读）
-  codebuddy    查询本机 CodeBuddy 会话（含原生 codebuddy、t3-cdb 与 or-cdb）
-  agy          查询本机全部 Antigravity 会话（antigravity、agy-desktop、t3-agy、or-agy 与 mr-agy）
-  antigravity  同 agy，查询全部 Antigravity 会话（仅查纯原生 CLI 请用 asq agy -host cli）
-  agy-desktop  仅查询 Antigravity 桌面客户端会话（~/.gemini/antigravity，别名 agy-app）
-  kimi         查询本机全部 Kimi 会话（含原生 kimi、kimi-desktop、t3-kim、or-kim 与 mr-kim）
-  kimi-desktop 仅查询 Kimi Desktop 客户端会话（%%APPDATA%%\kimi-desktop）
-  gemini       查询本机 Google Gemini CLI 会话（~/.gemini/tmp）
+家族与快捷来源（与 -host / -ai 完全兼容）:
+  codex        查询本机全部 Codex 会话（sh.codex / t3.codex / orca.codex / mira.codex）
+  claude       查询本机全部 Claude Code 会话（sh.claude / t3.claude / orca.claude / mira.claude）
+  workbuddy    查询本机 WorkBuddy 桌面端会话（app.workbuddy，~/.workbuddy/workbuddy.db 只读）
+  codebuddy    查询本机全部 CodeBuddy 会话（sh.codebuddy / t3.codebuddy / orca.codebuddy）
+  agy          查询本机全部 Antigravity 会话（sh.agy / app.agy / t3.agy / orca.agy / mira.agy）
+  antigravity  同 agy，查询全部 Antigravity 会话（仅查纯原生终端请用 asq sh.agy 或 asq agy -host sh）
+  kimi         查询本机全部 Kimi 会话（sh.kimi / app.kimiwork / t3.kimi / orca.kimi / mira.kimi）
+  gemini       查询本机 Google Gemini CLI 会话（sh.gemini，~/.gemini/tmp）
+  sh, cli      全部终端直连 CLI 会话（sh.codex / sh.claude / sh.codebuddy / sh.agy / sh.kimi / sh.gemini）
+  app, desktop 全部官方桌面端会话（app.workbuddy / app.agy / app.kimiwork）
+  t3           T3 Code 下全部会话（t3.claude / t3.codex / t3.codebuddy / t3.agy / t3.kimi）
+  orca, or     Orca 下全部会话（orca.claude / orca.codex / orca.codebuddy / orca.agy / orca.kimi）
+  mira, mr     Mira 下全部托管会话（mira.claude / mira.codex / mira.agy / mira.kimi）
   all          跨客户端联合查询全部已安装数据源（传入任意 -选项 时可省略）
 
-宿主与 3 字母细分来源（兼容 t3-claude / t3-codex / t3-cb / orca-* 旧别名）:
-  t3           T3 Code 下全部会话（t3-cld / t3-cdx / t3-cdb / t3-agy / t3-kim）
-  t3-cld       仅 T3 Code 下的 Claude Code 会话
-  t3-cdx       仅 T3 Code 下的 Codex 会话
-  t3-cdb       仅 T3 Code 下的 CodeBuddy 会话
-  t3-agy       仅 T3 Code 下的 Antigravity 会话
-  orca, or     Orca 下全部会话（or-cld / or-cdx / or-cdb / or-agy / or-kim）
-  or-cld       仅 Orca 下的 Claude Code 会话
-  or-cdx       仅 Orca 下的 Codex 会话
-  or-cdb       仅 Orca 下的 CodeBuddy 会话
-  or-agy       仅 Orca 下的 Antigravity 会话
-  or-kim       仅 Orca 下的 Kimi Code 会话
-  mira, mr     Mira 下全部托管会话（mr-cld / mr-cdx / mr-agy / mr-kim）
-  mr-cld       仅 Mira 下的 Claude Code 会话
-  mr-cdx       仅 Mira 下的 Codex 会话
-  mr-agy       仅 Mira 下的 Antigravity 会话
-  mr-kim       仅 Mira 下的 Kimi Code 会话
+规范细分来源（零字典 <入口>.<内核>；输入同时兼容 <入口>/<内核> 与 or-*/mr-*/t3-*/kimi-desktop 等旧别名）:
+  终端直连:    sh.codex / sh.claude / sh.codebuddy / sh.agy / sh.kimi / sh.gemini
+  官方桌面端:  app.workbuddy / app.agy / app.kimiwork
+  工作台挂载:  t3.<内核> / orca.<内核> / mira.<内核>（如 orca.agy、orca.codebuddy、mira.codex）
 
 常用选项:
   -n, -Limit <N>             输出条数（默认 20；屏幕视图上限 200，-AsJson 导出无上限）
   -g, -Global                全局查询，不按当前工作目录筛选
   -r, -IncludeSubdirectories 当前目录及子目录
   -WorkspacePath <路径>      指定工作区筛选路径（默认当前目录）
-  -q <词>                    按 SessionId / Title / WorkspacePath 统一模糊检索
+  -q <词>                    按 SessionId / OrcaSessionId / Title / WorkspacePath 统一模糊检索
   -t, -TitleLike <词>        仅按 Title 模糊检索
-  -s, -SessionId <id>        跨项目查看指定会话完整详情（支持完整编号 / 子串 / 列表缩略号）
+  -s, -SessionId <id>        跨项目查看指定会话完整详情；传入 Orca 会话编号（含前缀）时展示整条跨引擎切换链路与汇总 Tokens
   -d, -WithinDays <值>       按最后活动时间筛选：today / yesterday / week / month / N / Nd
   -o, -SortBy <字段>         排序：LastActivity（默认）/ WorkspacePath / Tokens / Credits
   -c, -ShowCommands          详细视图（含路径、恢复命令与 6 字段 Token 明细）
@@ -738,18 +846,13 @@ WorkBuddy 专属选项:
 
 示例:
   asq -g -n 10                       省略 all，直接查全局最近 10 条会话
-  asq -host t3 -g                    只看 T3 Code 下全部会话（等价 asq t3 -g）
-  asq -host desktop -g               只看所有桌面客户端（WorkBuddy + Antigravity Desktop + Kimi Desktop）
-  asq agy-desktop -g                 仅 Antigravity 桌面客户端会话
-  asq agy -host cli -g               只看纯原生 Antigravity CLI 会话
-  asq kimi -host cli -g              只看纯原生 Kimi Code CLI 会话
-  asq claude -host cli -g            只看纯原生 Claude Code CLI 会话
+  asq sh -g                          只看全部终端直连 CLI 会话（兼容 asq cli -g / -host sh）
+  asq app -g                         只看全部官方桌面端（兼容 asq desktop -g / -host app）
+  asq orca.agy -g                    仅查 Orca 下的 Antigravity 会话（兼容 orca/agy、or-agy）
+  asq app.kimiwork -g                仅查 Kimi Desktop 桌面端会话（兼容 kimi-desktop）
   asq orca -ai kimi,agy -g           只看 Orca 下的 Kimi 与 Antigravity 会话
-  asq -ai claude,codex -g -d week    本周 Claude 与 Codex 会话对比
-  asq -s 8486cdfd                    跨全部客户端直接查看指定会话详情
-  asq codex -g                       全局最近 20 条 Codex 会话（含 t3-cdx / or-cdx）
-  asq kimi -g                        全部 Kimi 会话（kimi + kimi-desktop + or-kim）
-  asq kimi-desktop -g                仅 Kimi Desktop 客户端会话
+  asq -s 6cacc3da -g                 传入 Orca 会话编号，查看跨引擎切换全链路与汇总 Tokens
+  asq -s d6529f05 -g                 传入底层会话编号，查看单段完整详情与 Orca 归属
   asq workbuddy -g -Tokens -Credits  WorkBuddy 列表同时展示 Token 与显示积分
   asq cache status                   查看本地增量索引缓存状态
 

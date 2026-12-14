@@ -1,6 +1,6 @@
 # AgentsSessionQuery（asq）
 
-一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.5.1`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
+一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.6.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
 支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、桌面客户端 `agy-desktop`、T3 Code、Orca 与 Mira 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca**、**Mira** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
@@ -11,15 +11,17 @@
 - **单文件零运行时依赖**：纯 Go 静态编译的单一 `asq.exe`，内嵌纯 Go SQLite 驱动，复制到任意 Windows 机器即可直接运行，不再依赖 PowerShell 7 或外部 Python。
 - **百毫秒级增量查询**：首次扫描后，在 `~/.asq/cache.db` 按 `(文件路径, 修改时间, 文件大小)` 缓存单遍流式解析结果；日常查询只增量解析有变动的文件，全量跨源检索毫秒级返回。
 - **数据源严格只读**：绝不修改任何 AI 客户端的会话目录、JSONL 日志或 SQLite 数据库（全部以 `?mode=ro` 只读打开）；派生缓存独立存放在 `~/.asq/cache.db`，随时可用 `asq cache rebuild` 重建或直接删除。
-- **全来源覆盖与 T3 / Orca 归属识别**：
-  - 原生客户端：`codex`、`claude`、`workbuddy`、`codebuddy`、`antigravity`、`agy-desktop`、`kimi`、`kimi-desktop`、`gemini`；
-  - 宿主运行态（统一 `<2字母宿主>-<3字母CLI>` 规范）：通过只读关联 `~/.t3/userdata/statev2.sqlite` 与 `%APPDATA%\orca\agent-session-domain.db`，精准区分 **T3 Code**（`t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim`）与 **Orca**（`or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim`）会话归属并同步界面中文标题；支持 `asq t3`、`asq orca`（或 `asq or`）按宿主汇总、`asq all` 联合查询全部数据源，并对 CLI 旧别名（`t3-claude` / `t3-codex` / `t3-cb` / `orca-*`）保持向后兼容。
-  - 被宿主接管（`adopted`）的历史会话按最新接管宿主归属列表一行（避免重复 SessionId 与 Token 割裂），并在 `-s` / `-c` 详情与 `-AsJson` 中通过 `AdoptedFrom` 保留接管前身记录。
+- **全来源覆盖与零字典 `<入口>.<内核>` 规范**：
+  - 全部 23 个具体来源统一采用 `<入口>.<内核>` 零字典标识：终端直连 `sh.*`（`sh.codex` / `sh.claude` / `sh.codebuddy` / `sh.agy` / `sh.kimi` / `sh.gemini`）、官方桌面端 `app.*`（`app.workbuddy` / `app.agy` / `app.kimiwork`）、工作台挂载 `t3.*` / `orca.*` / `mira.*`；
+  - 命令行输入同时兼容点号（`orca.agy`）、斜杠（`orca/agy`）及历史别名（`or-*` / `mr-*` / `t3-*` / `kimi-desktop` / `agy-desktop` / `-host cli` / `-host desktop`）；
+  - 通过只读关联 `~/.t3/userdata/statev2.sqlite`、`%APPDATA%\orca\agent-session-domain.db`（含历史 `journal_*` 日志表）与 `~/.mirasim/sessions/`，精准还原 T3 / Orca / Mira 归属、界面标题与多宿主接管轨迹（`AdoptedFrom`）；
+  - **Orca 跨引擎切换全链路识别**：支持直接传入 `orca_session_id`（含前缀）执行 `asq -s <orca_session_id> -g`，一次聚合展示该逻辑会话在多次引擎切换与 `rewind` 回退后的全部段落、切换分割线与 6 桶汇总 Tokens（支持 `-AsJson`）。
 - **口径精确且一致**：
   - 6 桶 Token 恒等式：`Tokens = InputTokens + OutputTokens + CacheReadTokens + CacheWriteTokens + ReasoningTokens`；
   - Codex 采用对齐 `tokscale` 的 stateful-delta 算法；Claude 按 `(message.id, requestId)` 去重 MAX 合并；WorkBuddy 完整支持显示积分（`Credits`）与实际积分（`ACredits`）双口径、软删除会话与 `agent-*` 子智能体。
 - **终端与脚本双友好**：
-  - 统一 Unicode 终端显示宽度引擎（正确处理中文宽字符、emoji 组合序列与键帽字符），自适应列宽、路径中间截断、屏幕单次 200 条上限保护；
+  - 统一 Unicode 终端显示宽度引擎（正确处理中文宽字符、emoji 组合序列与键帽字符），`Title` 与 `WorkspacePath` 按实际内容双向动态弹性收紧并互借余量，屏幕单次 200 条上限保护；
+  - 遵循 `clig.dev` 与 `NO_COLOR` 标准的 ANSI 16 语义配色（列表 `Source`/`Status`、`-s`/`-c` 详情与 Orca 整链时间线分级高亮；管道/重定向或设置 `NO_COLOR` 时自动降级纯文本）；
   - 友好中文参数纠错（缺值、重复、拼写相近候选、取值越界提示）；
   - `-AsJson` 输出稳定紧凑 JSON 合约，无条数上限，适合管道与自动化脚本集成。
 
@@ -51,36 +53,36 @@ flowchart LR
 
 | 命令入口 | 查询范围 | `Source` 显示值 | 读取路径（均只读） |
 | --- | --- | --- | --- |
-| `asq codex` | 全部 Codex 会话（原生 + T3 + Orca） | `codex` / `t3-cdx` / `or-cdx` | `~/.codex/sessions/**/*.jsonl` + `session_index.jsonl` |
-| `asq claude` | 全部 Claude Code 会话（原生 + T3 + Orca） | `claude` / `t3-cld` / `or-cld` | `~/.claude/projects/**/*.jsonl` |
-| `asq workbuddy` | WorkBuddy 会话（空间、任务、子智能体） | `workbuddy` | `~/.workbuddy/workbuddy.db` + `projects/**/*.jsonl` |
-| `asq codebuddy` | 全部 CodeBuddy 会话（原生 + T3 + Orca） | `codebuddy` / `t3-cdb` / `or-cdb` | `~/.codebuddy/projects/**/*.jsonl` |
-| `asq agy` / `asq antigravity` | 全部 Antigravity 会话（原生 CLI + 桌面端 + T3 + Orca + Mira） | `antigravity` / `agy-desktop` / `t3-agy` / `or-agy` / `mr-agy` | `~/.gemini/antigravity-cli` + `~/.gemini/antigravity` + `%APPDATA%\orca\agy-sessions\*` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
-| `asq agy-desktop` | 仅 Antigravity 桌面客户端会话（兼容 `agy-app` / `antigravity-desktop`） | `agy-desktop` | `~/.gemini/antigravity`（自动过滤同步过来的 CLI 镜像摘要） |
-| `asq kimi` | 全部 Kimi 会话（CLI + Desktop + T3 + Orca） | `kimi` / `kimi-desktop` / `t3-kim` / `or-kim` | `~/.kimi-code` + `%APPDATA%\kimi-desktop\daimon-share\daimon` |
-| `asq kimi-desktop` | 仅 Kimi Desktop 客户端会话（含子智能体） | `kimi-desktop` | `%APPDATA%\kimi-desktop\daimon-share\daimon` + `hosted-logical\conversations.sqlite` |
-| `asq gemini` | Google Gemini CLI 会话 | `gemini` | `~/.gemini/tmp/*/chats/session-*.json` |
-| `asq t3` | **T3 Code 下全部会话**（不限智能体/模型） | `t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim` | `~/.t3/userdata/statev2.sqlite` + 对应 provider 目录 |
-| `asq t3-<cli>` | 仅 T3 Code 下指定 CLI（`cld`/`cdx`/`cdb`/`agy`/`kim`） | `t3-cld` / `t3-cdx` / `t3-cdb` / `t3-agy` / `t3-kim` | 对应数据源目录（兼容 `t3-claude` / `t3-codex` / `t3-cb` 旧写法） |
-| `asq orca` / `asq or` | **Orca 下全部会话**（不限智能体/模型） | `or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim` | `%APPDATA%\orca\agent-session-domain.db` + 对应数据源目录 |
-| `asq or-<cli>` | 仅 Orca 下指定 CLI（`cld`/`cdx`/`cdb`/`agy`/`kim`） | `or-cld` / `or-cdx` / `or-cdb` / `or-agy` / `or-kim` | 对应数据源目录（兼容 `orca-claude` / `orca-cb` 等别名） |
-| `asq mira` / `asq mr` | **Mira 下全部托管会话**（不限智能体/模型） | `mr-cld` / `mr-cdx` / `mr-agy` / `mr-kim` | `~/.mirasim/sessions/` + 对应数据源目录 |
-| `asq mr-<cli>` | 仅 Mira 下指定 CLI（`cld`/`cdx`/`agy`/`kim`） | `mr-cld` / `mr-cdx` / `mr-agy` / `mr-kim` | 对应数据源目录（兼容 `mira-claude` / `mira-agy` 等别名） |
+| `asq codex` | 全部 Codex 会话（终端 + T3 + Orca + Mira） | `sh.codex` / `t3.codex` / `orca.codex` / `mira.codex` | `~/.codex/sessions/**/*.jsonl` + `session_index.jsonl` |
+| `asq claude` | 全部 Claude Code 会话（终端 + T3 + Orca + Mira） | `sh.claude` / `t3.claude` / `orca.claude` / `mira.claude` | `~/.claude/projects/**/*.jsonl` |
+| `asq workbuddy` / `asq app.workbuddy` | WorkBuddy 桌面端会话（空间、任务、子智能体） | `app.workbuddy` | `~/.workbuddy/workbuddy.db` + `projects/**/*.jsonl` |
+| `asq codebuddy` | 全部 CodeBuddy 会话（终端 + T3 + Orca） | `sh.codebuddy` / `t3.codebuddy` / `orca.codebuddy` | `~/.codebuddy/projects/**/*.jsonl` |
+| `asq agy` / `asq antigravity` | 全部 Antigravity 会话（终端 + 桌面端 + T3 + Orca + Mira） | `sh.agy` / `app.agy` / `t3.agy` / `orca.agy` / `mira.agy` | `~/.gemini/antigravity-cli` + `~/.gemini/antigravity` + `%APPDATA%\orca\agy-sessions\*` + `~/.t3/userdata/providers/antigravity/*/antigravity-acp` |
+| `asq app.agy` | 仅 Antigravity 桌面客户端会话（兼容 `agy-desktop` / `agy-app`） | `app.agy` | `~/.gemini/antigravity`（自动过滤同步过来的 CLI 镜像摘要） |
+| `asq kimi` | 全部 Kimi 会话（终端 + 桌面端 + T3 + Orca + Mira） | `sh.kimi` / `app.kimiwork` / `t3.kimi` / `orca.kimi` / `mira.kimi` | `~/.kimi-code` + `%APPDATA%\kimi-desktop\daimon-share\daimon` |
+| `asq app.kimiwork` | 仅 Kimi Desktop 桌面端会话（兼容 `kimi-desktop` / `km-desk`） | `app.kimiwork` | `%APPDATA%\kimi-desktop\daimon-share\daimon` + `hosted-logical\conversations.sqlite` |
+| `asq gemini` / `asq sh.gemini` | Google Gemini CLI 会话 | `sh.gemini` | `~/.gemini/tmp/*/chats/session-*.json` |
+| `asq sh` / `asq cli` | **全部终端直连 CLI 会话**（等价 `-host sh`） | `sh.codex` / `sh.claude` / `sh.codebuddy` / `sh.agy` / `sh.kimi` / `sh.gemini` | 对应原生 CLI 数据目录 |
+| `asq app` / `asq desktop` | **全部官方桌面端会话**（等价 `-host app`） | `app.workbuddy` / `app.agy` / `app.kimiwork` | 对应官方桌面端数据目录 |
+| `asq t3` | **T3 Code 下全部会话**（不限智能体/模型） | `t3.claude` / `t3.codex` / `t3.codebuddy` / `t3.agy` / `t3.kimi` | `~/.t3/userdata/statev2.sqlite` + 对应 provider 目录 |
+| `asq orca` / `asq or` | **Orca 下全部会话**（含跨引擎切换历史段落） | `orca.claude` / `orca.codex` / `orca.codebuddy` / `orca.agy` / `orca.kimi` | `%APPDATA%\orca\agent-session-domain.db` + 对应数据源目录 |
+| `asq mira` / `asq mr` | **Mira 下全部托管会话**（不限智能体/模型） | `mira.claude` / `mira.codex` / `mira.agy` / `mira.kimi` | `~/.mirasim/sessions/` + 对应数据源目录 |
+| `asq <入口>.<内核>` | 精确筛选任一细分来源（输入同时兼容 `<入口>/<内核>` 与 `or-*`/`mr-*`/`t3-*` 旧别名） | 对应 `<入口>.<内核>` | 对应数据源目录 |
 | `asq all` | 跨客户端联合查询全部已安装数据源 | 上述全部规范来源名 | 并发扫描全部已安装数据源 |
 
-> 注：`asq codex`、`asq claude`、`asq codebuddy` 与 `asq kimi` 采用家族视图——当结果中存在非原生来源（如 `kimi-desktop`、`t3-*` 或 `or-*`）会话时，表格首列会自动显示 `Source` 列区分来源；若全是原生 CLI 会话则保持紧凑布局。传入任意 `-选项` 时可省略 `all` 直接执行（例如 `asq -g`、`asq -host t3 -g`、`asq -host desktop -g`、`asq kimi -host cli -g`、`asq -ai claude,codex -g`），`-AsJson` 同步透出 `Engine` 与 `Host` 字段。
+> 注：`asq codex`、`asq claude`、`asq codebuddy` 与 `asq kimi` 采用家族视图——当结果中存在非终端直连来源（如 `app.kimiwork`、`t3.*`、`orca.*` 或 `mira.*`）时，表格首列会自动显示 `Source` 列区分来源。传入任意 `-选项` 时可省略 `all` 直接执行（例如 `asq -g`、`asq -host sh -g`、`asq -host app -g`、`asq -ai claude,codex -g`），`-AsJson` 同步透出 `Engine` 与 `Host`（`sh` / `app` / `t3` / `orca` / `mira`）字段。
 
-### CLI 来源简写规范表
+### 零字典来源规范对照表（`<入口>.<内核>`）
 
-| CLI 工具 | 原生展示/参数 | 3 字母简写 | T3 Code (`t3-`) | Orca (`or-`) | Mira (`mr-`) |
+| 内核 (`Engine`) | 终端直连 (`sh`) | 官方桌面端 (`app`) | T3 Code (`t3`) | Orca (`orca`) | Mira (`mira`) |
 | --- | --- | --- | --- | --- | --- |
-| Claude Code | `claude` | `cld` | `t3-cld` | `or-cld` | `mr-cld` |
-| OpenAI Codex | `codex` | `cdx` | `t3-cdx` | `or-cdx` | `mr-cdx` |
-| CodeBuddy | `codebuddy` | `cdb` | `t3-cdb` | `or-cdb` | — |
-| Antigravity | `antigravity` / `agy-desktop` | `agy` | `t3-agy` | `or-agy` | `mr-agy` |
-| Kimi Code / Desktop | `kimi` / `kimi-desktop` | `kim` | `t3-kim` | `or-kim` | `mr-kim` |
-| Gemini CLI | `gemini` | `gem` | — | — | — |
-| WorkBuddy | `workbuddy` | `wkb` | — | — | — |
+| `claude` | `sh.claude` | — | `t3.claude` | `orca.claude` | `mira.claude` |
+| `codex` | `sh.codex` | — | `t3.codex` | `orca.codex` | `mira.codex` |
+| `codebuddy` | `sh.codebuddy` | — | `t3.codebuddy` | `orca.codebuddy` | — |
+| `agy` | `sh.agy` | `app.agy` | `t3.agy` | `orca.agy` | `mira.agy` |
+| `kimi` | `sh.kimi` | `app.kimiwork` | `t3.kimi` | `orca.kimi` | `mira.kimi` |
+| `gemini` | `sh.gemini` | — | — | — | — |
+| `workbuddy` | — | `app.workbuddy` | — | — | — |
 
 ---
 
@@ -144,8 +146,8 @@ if ($userPath -notlike "*$binDir*") {
 4. **重开终端验证生效**：
 
 ```powershell
-Get-Command asq        # CommandType 应为 Application，Version 为 2.5.1.0，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.5.1
+Get-Command asq        # CommandType 应为 Application，Version 为 2.6.0.0，Source 指向 asq.exe
+asq -v                 # 应输出 asq v2.6.0
 ```
 
 ---
@@ -156,15 +158,15 @@ asq -v                 # 应输出 asq v2.5.1
 
 | 参数 / 别名 | 说明 |
 | --- | --- |
-| `-host <载体>` | 按运行载体/宿主正交筛选（不区分大小写，支持逗号多选）：`cli` / `desktop`（别名 `app`）/ `t3` / `orca`（别名 `or`） |
-| `-ai <智能体>` | 按智能体内核正交筛选（别名 `-engine` / `-agent`，支持逗号多选）：`codex` / `claude` / `workbuddy` / `codebuddy` / `agy` / `kimi` / `gemini`（兼容 `antigravity` 及 3 字母简写） |
+| `-host <入口>` | 按交互入口/宿主正交筛选（不区分大小写，支持逗号多选）：`sh`（别名 `cli`）/ `app`（别名 `desktop`）/ `t3` / `orca`（别名 `or`）/ `mira`（别名 `mr`） |
+| `-ai <智能体>` | 按智能体内核正交筛选（别名 `-engine` / `-agent`，支持逗号多选）：`codex` / `claude` / `workbuddy` / `codebuddy` / `agy` / `kimi` / `gemini`（兼容 `antigravity`、`kimiwork` 及 3 字母简写） |
 | `-n`, `-Limit <N>` | 输出条数（默认 `20`；屏幕视图上限 `200`，`-AsJson` 导出无上限） |
 | `-g`, `-Global` | 全局查询，不按当前目录筛选 |
 | `-r`, `-IncludeSubdirectories` | 按当前目录及其子目录筛选 |
 | `-WorkspacePath <路径>` | 指定工作区筛选路径（默认当前工作目录） |
-| `-q`, `-SessionIdLike <词>` | 按 `SessionId` / `Title` / `WorkspacePath` 统一模糊检索 |
+| `-q`, `-SessionIdLike <词>` | 按 `SessionId` / `OrcaSessionId` / `Title` / `WorkspacePath` 统一模糊检索 |
 | `-t`, `-TitleLike <词>` | 仅按标题模糊检索 |
-| `-s`, `-SessionId <id>` | 跨项目查看单条会话完整详情（支持完整 ID、子串或列表缩略号如 `ag-2046da`） |
+| `-s`, `-SessionId <id>` | 跨项目查看单条会话完整详情；传入 Orca 会话编号（含前缀）时展示整条跨引擎切换链路与汇总 Tokens |
 | `-d`, `-WithinDays <值>` | 按最后活动时间筛选：`today` / `yesterday` / `week`（周一起）/ `month`（1 号起）/ `N` 或 `Nd`（滚动近 N 天） |
 | `-o`, `-SortBy <字段>` | 排序：`LastActivity`（默认）/ `WorkspacePath` / `Tokens` / `Credits` |
 | `-c`, `-ShowCommands` | 详细视图（展示路径、恢复命令与 6 桶 Token 明细树） |
@@ -182,8 +184,8 @@ asq -v                 # 应输出 asq v2.5.1
 | --- | --- |
 | `-Turns` | 列表显示轮次数列 `Turns`（全来源支持，默认隐藏） |
 | `-Requests` | 列表显示请求数列 `Requests`（全来源支持，默认隐藏） |
-| `-Credits` | 列表显示显示积分列 `Credits`（`workbuddy` / `codebuddy` / `t3-cdb` / `or-cdb` / `t3` / `orca` / `all`，默认隐藏） |
-| `-ActualCredits` | 列表显示实际积分列 `ACredits`（`workbuddy` / `codebuddy` / `t3-cdb` / `or-cdb` / `t3` / `orca` / `all`，默认隐藏，可与 `-Credits` 并排） |
+| `-Credits` | 列表显示显示积分列 `Credits`（`app.workbuddy` / `codebuddy` 家族 / `t3` / `orca` / `all`，默认隐藏） |
+| `-ActualCredits` | 列表显示实际积分列 `ACredits`（`app.workbuddy` / `codebuddy` 家族 / `t3` / `orca` / `all`，默认隐藏，可与 `-Credits` 并排） |
 | `-NativeTitle` | 列表显示底层 CLI 原生标题列 `NativeTitle`（全来源支持，默认隐藏） |
 | `-HideStatus` | 列表隐藏 `Status` 列（全来源支持，默认显示；原生无状态源显示 `-`） |
 | `-Tokens` | WorkBuddy 列表显示 `Tokens` 列（其余来源默认已显示） |
@@ -205,17 +207,16 @@ asq cache rebuild   # 清空并全量重建增量索引缓存
 ### 常用示例
 
 ```powershell
-asq codex -g                                   # 全局最近 20 条 Codex 会话（含 t3-cdx / or-cdx）
-asq claude -g -d today                         # 今日活动的 Claude 会话（含 t3-cld / or-cld）
-asq codebuddy -g                               # 全部 CodeBuddy 会话（codebuddy + t3-cdb + or-cdb）
-asq kimi -g                                    # 全部 Kimi Code 会话（kimi + or-kim）
-asq agy -g                                     # 全部 Antigravity 会话（antigravity + agy-desktop + t3-agy + or-agy + mr-agy）
-asq antigravity -g                             # 等价 asq agy -g（仅原生 CLI 用 asq agy -host cli -g）
-asq agy-desktop -g                             # 仅 Antigravity 桌面客户端会话
-asq t3 -g                                      # T3 Code 下全部会话（t3-agy + t3-cld + t3-cdx + t3-cdb）
-asq orca -g                                    # Orca 下全部会话（亦可写 asq or -g）
-asq or-cld -g                                  # 仅 Orca 下的 Claude Code 会话
-asq t3-cld -g                                  # 仅 T3 Code 下的 Claude 会话（兼容 t3-claude）
+asq codex -g                                   # 全局最近 20 条 Codex 会话（含 sh/t3/orca/mira.codex）
+asq claude -g -d today                         # 今日活动的 Claude 会话
+asq codebuddy -g                               # 全部 CodeBuddy 会话（sh/t3/orca.codebuddy）
+asq kimi -g                                    # 全部 Kimi 会话（sh.kimi / app.kimiwork / orca.kimi / mira.kimi）
+asq agy -g                                     # 全部 Antigravity 会话（sh/app/t3/orca/mira.agy）
+asq sh -g                                      # 全部终端直连 CLI 会话（兼容 asq cli -g / -host sh）
+asq app -g                                     # 全部官方桌面端会话（兼容 asq desktop -g / -host app）
+asq orca.agy -g                                # 仅 Orca 下的 Antigravity 会话（兼容 orca/agy、or-agy）
+asq app.kimiwork -g                            # 仅 Kimi Desktop 桌面端会话（兼容 kimi-desktop）
+asq -s 6cacc3da -g                             # 传入 Orca 会话编号，查看跨引擎切换全链路与汇总 Tokens
 asq workbuddy -g -Tokens -Credits -ActualCredits  # WorkBuddy 列表同时展示 Token 与双积分
 asq workbuddy -s ag-2046da                     # 用列表缩略号直查子智能体详情
 asq all -g -d week -o Tokens -MainOnly         # 本周全客户端主会话按 Token 降序排行

@@ -311,8 +311,8 @@ func Load(useDefaultFallback bool, hintPaths ...string) *Index {
 			if rec.RunStartedAt > updatedMS {
 				updatedMS = rec.RunStartedAt
 			}
-			if mMS := fi.ModTime().UnixMilli(); mMS > updatedMS {
-				updatedMS = mMS
+			if updatedMS == 0 {
+				updatedMS = fi.ModTime().UnixMilli()
 			}
 
 			pMap, ok := idx.byProvider[prov]

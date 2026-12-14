@@ -6,37 +6,42 @@ import (
 )
 
 const (
-	SourceCodex       = "codex"
-	SourceClaude      = "claude"
-	SourceWorkBuddy   = "workbuddy"
-	SourceAgy         = "agy"          // query selector: antigravity + agy-desktop + t3-agy + or-agy + mr-agy
-	SourceAntigravity = "antigravity"  // native Antigravity CLI (query selector aliases to agy family)
-	SourceAgyDesktop  = "agy-desktop"  // Antigravity Desktop App / IDE (~/.gemini/antigravity)
-	SourceCodeBuddy   = "codebuddy"    // native CodeBuddy CLI (and family query selector)
-	SourceKimi        = "kimi"         // native Kimi Code CLI (and family query selector)
-	SourceKimiDesktop = "kimi-desktop" // Kimi Desktop App (Daimon embedded runtime)
-	SourceGemini      = "gemini"
+	// Concrete Source identifiers following v4.4 zero-dictionary <entry>.<harness> convention.
+	SourceCodex       = "sh.codex"      // Native Codex CLI
+	SourceClaude      = "sh.claude"     // Native Claude Code CLI
+	SourceCodeBuddy   = "sh.codebuddy"  // Native CodeBuddy CLI
+	SourceAntigravity = "sh.agy"        // Native Antigravity CLI
+	SourceKimi        = "sh.kimi"       // Native Kimi Code CLI
+	SourceGemini      = "sh.gemini"     // Native Google Gemini CLI
 
-	SourceT3       = "t3"     // query selector: all T3-managed sessions
-	SourceT3Agy    = "t3-agy" // T3 Code -> Antigravity
-	SourceT3Claude = "t3-cld" // T3 Code -> Claude Code
-	SourceT3Codex  = "t3-cdx" // T3 Code -> Codex
-	SourceT3CB     = "t3-cdb" // T3 Code -> CodeBuddy
-	SourceT3Kimi   = "t3-kim" // T3 Code -> Kimi Code (reserved)
+	SourceWorkBuddy   = "app.workbuddy" // WorkBuddy Desktop App
+	SourceAgyDesktop  = "app.agy"       // Antigravity Desktop App / IDE (~/.gemini/antigravity)
+	SourceKimiDesktop = "app.kimiwork"  // Kimi Desktop App (Daimon embedded runtime)
 
-	SourceOrca       = "orca"   // query selector: all Orca-managed sessions
-	SourceOrcaAgy    = "or-agy" // Orca -> Antigravity
-	SourceOrcaClaude = "or-cld" // Orca -> Claude Code
-	SourceOrcaCodex  = "or-cdx" // Orca -> Codex
-	SourceOrcaCB     = "or-cdb" // Orca -> CodeBuddy
-	SourceOrcaKimi   = "or-kim" // Orca -> Kimi Code
+	SourceT3       = "t3"           // query selector: all T3-managed sessions
+	SourceT3Agy    = "t3.agy"       // T3 Code -> Antigravity
+	SourceT3Claude = "t3.claude"    // T3 Code -> Claude Code
+	SourceT3Codex  = "t3.codex"     // T3 Code -> Codex
+	SourceT3CB     = "t3.codebuddy" // T3 Code -> CodeBuddy
+	SourceT3Kimi   = "t3.kimi"      // T3 Code -> Kimi Code
 
-	SourceMira       = "mira"   // query selector: all Mira-managed sessions
-	SourceMiraAgy    = "mr-agy" // Mira -> Antigravity
-	SourceMiraClaude = "mr-cld" // Mira -> Claude Code
-	SourceMiraCodex  = "mr-cdx" // Mira -> Codex
-	SourceMiraKimi   = "mr-kim" // Mira -> Kimi Code
+	SourceOrca       = "orca"           // query selector: all Orca-managed sessions
+	SourceOrcaAgy    = "orca.agy"       // Orca -> Antigravity
+	SourceOrcaClaude = "orca.claude"    // Orca -> Claude Code
+	SourceOrcaCodex  = "orca.codex"     // Orca -> Codex
+	SourceOrcaCB     = "orca.codebuddy" // Orca -> CodeBuddy
+	SourceOrcaKimi   = "orca.kimi"      // Orca -> Kimi Code
 
+	SourceMira       = "mira"        // query selector: all Mira-managed sessions
+	SourceMiraAgy    = "mira.agy"    // Mira -> Antigravity
+	SourceMiraClaude = "mira.claude" // Mira -> Claude Code
+	SourceMiraCodex  = "mira.codex"  // Mira -> Codex
+	SourceMiraKimi   = "mira.kimi"   // Mira -> Kimi Code
+
+	// Family & entry query selectors (all hosts for an engine, all engines for an entry, or all)
+	SourceSh  = "sh"  // query selector: all sh.* native CLI sessions
+	SourceApp = "app" // query selector: all app.* official desktop sessions
+	SourceAgy = "agy" // query selector: sh.agy + app.agy + t3.agy + orca.agy + mira.agy
 	SourceAll = "all"
 
 	// Canonical Engine values (dimension 1: underlying agent/CLI kernel)
@@ -48,12 +53,16 @@ const (
 	EngineKimi      = "kimi"
 	EngineGemini    = "gemini"
 
-	// Canonical Host values (dimension 2: launcher/surface runtime)
-	HostCLI     = "cli"
-	HostDesktop = "desktop"
-	HostT3      = "t3"
-	HostOrca    = "orca"
-	HostMira    = "mira"
+	// Canonical Host values (dimension 2: entry/surface runtime aligned with v4.4)
+	HostSh   = "sh"
+	HostApp  = "app"
+	HostT3   = "t3"
+	HostOrca = "orca"
+	HostMira = "mira"
+
+	// Backward-compatible internal aliases
+	HostCLI     = HostSh
+	HostDesktop = HostApp
 )
 
 var (
@@ -61,7 +70,7 @@ var (
 		EngineCodex, EngineClaude, EngineWorkBuddy, EngineCodeBuddy, EngineAgy, EngineKimi, EngineGemini,
 	}
 	AllHosts = []string{
-		HostCLI, HostDesktop, HostT3, HostOrca, HostMira,
+		HostSh, HostApp, HostT3, HostOrca, HostMira,
 	}
 	AllConcreteSources = []string{
 		SourceCodex, SourceT3Codex, SourceOrcaCodex, SourceMiraCodex,
@@ -74,14 +83,14 @@ var (
 	}
 )
 
-// SourceEngine derives the canonical Engine dimension from a concrete Source string.
+// SourceEngine derives the canonical Engine dimension from a concrete Source or family selector string.
 func SourceEngine(src string) string {
 	switch {
 	case IsCodexFamily(src):
 		return EngineCodex
 	case IsClaudeFamily(src):
 		return EngineClaude
-	case src == SourceWorkBuddy:
+	case IsWorkBuddyFamily(src):
 		return EngineWorkBuddy
 	case IsCodeBuddyFamily(src):
 		return EngineCodeBuddy
@@ -89,14 +98,14 @@ func SourceEngine(src string) string {
 		return EngineAgy
 	case IsKimiFamily(src):
 		return EngineKimi
-	case src == SourceGemini:
+	case IsGeminiFamily(src):
 		return EngineGemini
 	default:
 		return ""
 	}
 }
 
-// SourceHost derives the canonical Host/surface dimension from a concrete Source string.
+// SourceHost derives the canonical Host/entry dimension from a concrete Source string.
 func SourceHost(src string) string {
 	switch {
 	case IsT3Source(src):
@@ -105,10 +114,10 @@ func SourceHost(src string) string {
 		return HostOrca
 	case IsMiraSource(src):
 		return HostMira
-	case src == SourceWorkBuddy || src == SourceAgyDesktop || src == SourceKimiDesktop:
-		return HostDesktop
-	case src == SourceCodex || src == SourceClaude || src == SourceCodeBuddy || src == SourceAntigravity || src == SourceKimi || src == SourceGemini:
-		return HostCLI
+	case IsAppSource(src):
+		return HostApp
+	case IsShSource(src):
+		return HostSh
 	default:
 		return ""
 	}
@@ -131,35 +140,51 @@ func SessionHost(s Session) string {
 }
 
 func IsAgyFamily(src string) bool {
-	return src == SourceAgy || src == SourceAntigravity || src == SourceAgyDesktop || src == SourceT3Agy || src == SourceOrcaAgy || src == SourceMiraAgy
+	return src == EngineAgy || src == "antigravity" || src == SourceAntigravity || src == SourceAgyDesktop || src == SourceT3Agy || src == SourceOrcaAgy || src == SourceMiraAgy
 }
 
 func IsClaudeFamily(src string) bool {
-	return src == SourceClaude || src == SourceT3Claude || src == SourceOrcaClaude || src == SourceMiraClaude
+	return src == EngineClaude || src == SourceClaude || src == SourceT3Claude || src == SourceOrcaClaude || src == SourceMiraClaude
 }
 
 func IsCodexFamily(src string) bool {
-	return src == SourceCodex || src == SourceT3Codex || src == SourceOrcaCodex || src == SourceMiraCodex
+	return src == EngineCodex || src == SourceCodex || src == SourceT3Codex || src == SourceOrcaCodex || src == SourceMiraCodex
 }
 
 func IsCodeBuddyFamily(src string) bool {
-	return src == SourceCodeBuddy || src == SourceT3CB || src == SourceOrcaCB
+	return src == EngineCodeBuddy || src == SourceCodeBuddy || src == SourceT3CB || src == SourceOrcaCB
 }
 
 func IsKimiFamily(src string) bool {
-	return src == SourceKimi || src == SourceKimiDesktop || src == SourceT3Kimi || src == SourceOrcaKimi || src == SourceMiraKimi
+	return src == EngineKimi || src == SourceKimi || src == SourceKimiDesktop || src == SourceT3Kimi || src == SourceOrcaKimi || src == SourceMiraKimi
+}
+
+func IsWorkBuddyFamily(src string) bool {
+	return src == EngineWorkBuddy || src == SourceWorkBuddy
+}
+
+func IsGeminiFamily(src string) bool {
+	return src == EngineGemini || src == SourceGemini
+}
+
+func IsShSource(src string) bool {
+	return strings.HasPrefix(src, "sh.")
+}
+
+func IsAppSource(src string) bool {
+	return strings.HasPrefix(src, "app.")
 }
 
 func IsT3Source(src string) bool {
-	return strings.HasPrefix(src, "t3-")
+	return strings.HasPrefix(src, "t3.")
 }
 
 func IsOrcaSource(src string) bool {
-	return strings.HasPrefix(src, "or-")
+	return strings.HasPrefix(src, "orca.")
 }
 
 func IsMiraSource(src string) bool {
-	return strings.HasPrefix(src, "mr-")
+	return strings.HasPrefix(src, "mira.")
 }
 
 func IsHostedSource(src string) bool {
@@ -175,6 +200,16 @@ type TokenBreakdown struct {
 	CacheRead  int64 `json:"cacheReadTokens"`
 	CacheWrite int64 `json:"cacheWriteTokens"`
 	Reasoning  int64 `json:"reasoningTokens"`
+}
+
+// OrcaSwitchEvent represents one engine/harness switch recorded inside an Orca logical session.
+type OrcaSwitchEvent struct {
+	Fence     int    `json:"fence,omitempty"`
+	At        string `json:"at,omitempty"`
+	AtMS      int64  `json:"-"`
+	FromAgent string `json:"fromAgent"`
+	ToAgent   string `json:"toAgent"`
+	ToModel   string `json:"toModel,omitempty"`
 }
 
 // Session is the canonical unified model across all AI client adapters.
@@ -204,8 +239,14 @@ type Session struct {
 	TranscriptPath  string         `json:"transcriptPath"`
 	ResumeCommand   string         `json:"resumeCommand"`
 
-	// Host-adoption metadata (non-empty when a native session was later adopted by a host like Orca)
-	AdoptedFrom string `json:"adoptedFrom,omitempty"`
+	// Host-adoption & Orca logical-chain metadata
+	AdoptedFrom      string            `json:"adoptedFrom,omitempty"`
+	OrcaSessionID    string            `json:"orcaSessionId,omitempty"`
+	OrcaTitle        string            `json:"-"`
+	OrcaActive       bool              `json:"orcaActive,omitempty"`
+	OrcaRewound      bool              `json:"orcaRewound,omitempty"`
+	OrcaSegmentCount int               `json:"orcaSegmentCount,omitempty"`
+	OrcaSwitches     []OrcaSwitchEvent `json:"orcaSwitches,omitempty"`
 
 	// Source-specific fields (also serialized cleanly into extra_json in SQLite cache)
 	Lane           string `json:"lane,omitempty"`           // Codex: Codex | OMX

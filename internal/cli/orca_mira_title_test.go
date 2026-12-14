@@ -97,13 +97,13 @@ func TestOrcaAgySessionsDirectoryAndNativeTitle(t *testing.T) {
 		t.Fatalf("expected 2 or-agy sessions from agy-sessions, got %d: %s", len(rows), out.String())
 	}
 	rowA := rows["aaaa1111-1111-1111-1111-111111111111"]
-	assertFieldEqual(t, "agy-sessions", "aaaa", "Source", "or-agy", rowA["Source"])
+	assertFieldEqual(t, "agy-sessions", "aaaa", "Source", "orca.agy", rowA["Source"])
 	assertFieldEqual(t, "agy-sessions", "aaaa", "Title", "Orca界面重命名标题", rowA["Title"])
 	assertFieldEqual(t, "agy-sessions", "aaaa", "NativeTitle", "原生底层标题A", rowA["NativeTitle"])
 	assertFieldEqual(t, "agy-sessions", "aaaa", "Tokens", float64(1120), rowA["Tokens"])
 
 	rowB := rows["bbbb2222-2222-2222-2222-222222222222"]
-	assertFieldEqual(t, "agy-sessions", "bbbb", "Source", "or-agy", rowB["Source"])
+	assertFieldEqual(t, "agy-sessions", "bbbb", "Source", "orca.agy", rowB["Source"])
 	assertFieldEqual(t, "agy-sessions", "bbbb", "Title", "孤立新库会话B", rowB["Title"])
 	assertFieldEqual(t, "agy-sessions", "bbbb", "NativeTitle", "孤立新库会话B", rowB["NativeTitle"])
 
@@ -229,7 +229,7 @@ func TestMiraHostedSessionsAndMultiHostArbitration(t *testing.T) {
 		t.Fatalf("expected 2 agy rows, got %d: %s", len(agyRows), out.String())
 	}
 	r1 := agyRows["11111111-aaaa-1111-1111-111111111111"]
-	assertFieldEqual(t, "mira-agy", "1111", "Source", "mr-agy", r1["Source"])
+	assertFieldEqual(t, "mira-agy", "1111", "Source", "mira.agy", r1["Source"])
 	assertFieldEqual(t, "mira-agy", "1111", "Host", "mira", r1["Host"])
 	assertFieldEqual(t, "mira-agy", "1111", "Title", "Mira界面新标题", r1["Title"])
 	assertFieldEqual(t, "mira-agy", "1111", "NativeTitle", "原生Agy标题1", r1["NativeTitle"])
@@ -237,7 +237,7 @@ func TestMiraHostedSessionsAndMultiHostArbitration(t *testing.T) {
 	assertFieldEqual(t, "mira-agy", "1111", "AdoptedFrom", "orca -> mira", r1["AdoptedFrom"])
 
 	r2 := agyRows["22222222-bbbb-2222-2222-222222222222"]
-	assertFieldEqual(t, "native-agy", "2222", "Source", "antigravity", r2["Source"])
+	assertFieldEqual(t, "native-agy", "2222", "Source", "sh.agy", r2["Source"])
 	assertFieldEqual(t, "native-agy", "2222", "Title", "纯原生Agy会话2", r2["Title"])
 
 	out.Reset()
@@ -259,7 +259,7 @@ func TestMiraHostedSessionsAndMultiHostArbitration(t *testing.T) {
 	if len(clRows) != 1 {
 		t.Fatalf("expected 1 mr-cld row, got %d: %s", len(clRows), out.String())
 	}
-	assertFieldEqual(t, "mr-cld", "cccc", "Source", "mr-cld", clRows[0]["Source"])
+	assertFieldEqual(t, "mr-cld", "cccc", "Source", "mira.claude", clRows[0]["Source"])
 	assertFieldEqual(t, "mr-cld", "cccc", "Status", "idle", clRows[0]["Status"])
 	assertFieldEqual(t, "mr-cld", "cccc", "WorkspacePath", `D:\Demo\ClaudeMira`, clRows[0]["WorkspacePath"])
 }

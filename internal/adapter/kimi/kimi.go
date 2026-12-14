@@ -693,6 +693,10 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 		}
 
 		var src, adoptedFrom, resumeCmd string
+		var orcaSID, orcaTitle string
+		var orcaActive, orcaRewound bool
+		var orcaSegCount int
+		var orcaSwitches []model.OrcaSwitchEvent
 		if root.isDesktop {
 			src = model.SourceKimiDesktop
 			resumeCmd = ""
@@ -704,6 +708,12 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 			)
 			src = hm.Source
 			adoptedFrom = hm.AdoptedFrom
+			orcaSID = hm.OrcaSessionID
+			orcaTitle = hm.OrcaTitle
+			orcaActive = hm.OrcaActive
+			orcaRewound = hm.OrcaRewound
+			orcaSegCount = hm.OrcaSegmentCount
+			orcaSwitches = hm.OrcaSwitches
 			if hm.Title != "" {
 				title = hm.Title
 				hasTitle = true
@@ -721,18 +731,24 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 		}
 
 		records = append(records, model.Session{
-			Source:         src,
-			SessionID:      sid,
-			Title:          title,
-			NativeTitle:    nativeTitle,
-			HasTitle:       hasTitle,
-			WorkspacePath:  wsPath,
-			LastActivity:   lastActivity,
-			Model:          modelName,
-			HasModel:       modelName != "",
-			Status:         status,
-			AdoptedFrom:    adoptedFrom,
-			Tokens:         wire.Tokens,
+			Source:           src,
+			SessionID:        sid,
+			Title:            title,
+			NativeTitle:      nativeTitle,
+			HasTitle:         hasTitle,
+			WorkspacePath:    wsPath,
+			LastActivity:     lastActivity,
+			Model:            modelName,
+			HasModel:         modelName != "",
+			Status:           status,
+			AdoptedFrom:      adoptedFrom,
+			OrcaSessionID:    orcaSID,
+			OrcaTitle:        orcaTitle,
+			OrcaActive:       orcaActive,
+			OrcaRewound:      orcaRewound,
+			OrcaSegmentCount: orcaSegCount,
+			OrcaSwitches:     orcaSwitches,
+			Tokens:           wire.Tokens,
 			TokenSource:    "transcript",
 			Requests:       wire.Requests,
 			Turns:          wire.Turns,

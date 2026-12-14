@@ -7,17 +7,24 @@ import (
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
 )
 
 // HostedMeta holds resolved host attribution (T3 Code, Orca, or Mira) for a session.
 type HostedMeta struct {
-	Matched       bool
-	Source        string
-	Title         string
-	FallbackTitle string
-	Workdir       string
-	Status        string
-	AdoptedFrom   string
+	Matched          bool
+	Source           string
+	Title            string
+	FallbackTitle    string
+	Workdir          string
+	Status           string
+	AdoptedFrom      string
+	OrcaSessionID    string
+	OrcaTitle        string
+	OrcaActive       bool
+	OrcaRewound      bool
+	OrcaSegmentCount int
+	OrcaSwitches     []model.OrcaSwitchEvent
 }
 
 type hostCandidate struct {
@@ -30,6 +37,13 @@ type hostCandidate struct {
 	updatedAtMS   int64
 	adopted       bool
 	priority      int
+
+	orcaSessionID    string
+	orcaTitle        string
+	orcaActive       bool
+	orcaRewound      bool
+	orcaSegmentCount int
+	orcaSwitches     []model.OrcaSwitchEvent
 }
 
 func gatherHostCandidates(
@@ -46,13 +60,19 @@ func gatherHostCandidates(
 	if orcaIdx != nil && orcaSrc != "" {
 		if info, ok := orcaIdx.Lookup(provider, id); ok {
 			cands = append(cands, hostCandidate{
-				hostName:    "orca",
-				source:      orcaSrc,
-				title:       info.Title,
-				status:      info.Status,
-				updatedAtMS: info.UpdatedAtMS,
-				adopted:     info.Origin == "adopted",
-				priority:    2,
+				hostName:         "orca",
+				source:           orcaSrc,
+				title:            info.Title,
+				status:           info.Status,
+				updatedAtMS:      info.UpdatedAtMS,
+				adopted:          info.Origin == "adopted",
+				priority:         2,
+				orcaSessionID:    info.OrcaSessionID,
+				orcaTitle:        info.Title,
+				orcaActive:       info.IsActive,
+				orcaRewound:      info.IsRewound,
+				orcaSegmentCount: info.SegmentCount,
+				orcaSwitches:     info.Switches,
 			})
 		}
 	}
@@ -103,7 +123,8 @@ func pickWinningHost(cands []hostCandidate) hostCandidate {
 
 // ResolveHostedMeta resolves whether a session (or its subagent parent) belongs to Orca, Mira, or T3 Code.
 // When multiple hosts have records for the same native session ID, the actively running or most recently
-// updated host wins, and prior host hops are preserved in AdoptedFrom.
+// updated host wins, prior host hops are preserved in AdoptedFrom, and Orca logical-session linkage is
+// always retained so cross-engine chain queries never drop segments that were also continued in Mira.
 func ResolveHostedMeta(
 	provider string,
 	sessionID string,
@@ -135,6 +156,22 @@ func ResolveHostedMeta(
 		Matched: true,
 		Source:  winner.source,
 	}
+
+	// Preserve Orca logical-session linkage on main sessions even if another host (e.g., Mira) won primary attribution.
+	if !isSubagent {
+		for _, c := range cands {
+			if c.hostName == "orca" && c.orcaSessionID != "" {
+				out.OrcaSessionID = c.orcaSessionID
+				out.OrcaTitle = c.orcaTitle
+				out.OrcaActive = c.orcaActive
+				out.OrcaRewound = c.orcaRewound
+				out.OrcaSegmentCount = c.orcaSegmentCount
+				out.OrcaSwitches = c.orcaSwitches
+				break
+			}
+		}
+	}
+
 	if isSubagent {
 		return out
 	}

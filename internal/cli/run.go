@@ -97,7 +97,7 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 			targetAdapters = append(targetAdapters, agy.NewDesktopOnly())
 		case !wantNat && !wantDesktop && wantT3 && !wantOrca && !wantMira:
 			targetAdapters = append(targetAdapters, agy.NewT3Only())
-		case !wantNat && !wantDesktop && !wantT3 && wantOrca && !wantMira:
+		case !wantNat && !wantDesktop && !wantT3 && wantOrca && !wantMira && strings.TrimSpace(opts.SessionID) == "":
 			targetAdapters = append(targetAdapters, agy.NewOrcaOnly())
 		case !wantNat && !wantDesktop && !wantT3 && !wantOrca && wantMira:
 			targetAdapters = append(targetAdapters, agy.NewMiraOnly())
@@ -172,7 +172,9 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		}
 		for _, s := range r.res.Sessions {
 			if sourceFilter != nil && !sourceFilter(s.Source) {
-				continue
+				if !(strings.TrimSpace(opts.SessionID) != "" && hostSet[model.HostOrca] && s.OrcaSessionID != "") {
+					continue
+				}
 			}
 			s.Engine = model.SessionEngine(s)
 			s.Host = model.SessionHost(s)
@@ -244,9 +246,21 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 
 	qres := index.FilterAndSort(allSessions, spec, screenCap)
 
-	// Single-session detail view (-s): now supported for ALL sources including Codex & all!
+	// Single-session detail view (-s): supports underlying SessionId AND OrcaSessionId logical chain lookup!
 	if strings.TrimSpace(opts.SessionID) != "" {
 		if len(qres.Sessions) == 0 {
+			chains := BuildOrcaChains(allSessions, opts.SessionID)
+			if len(chains) > 0 {
+				if opts.AsJson {
+					if err := RenderOrcaChainsJSON(stdout, chains); err != nil {
+						fmt.Fprintln(stderr, err.Error())
+						return 1
+					}
+					return 0
+				}
+				RenderOrcaChains(stdout, chains, opts.FullSessionID)
+				return 0
+			}
 			fmt.Fprintf(stdout, "未找到会话: %s\n", opts.SessionID)
 			writeTokenFallbackWarning(stdout, qres.TokenFallbackWarning)
 			return 0
@@ -261,10 +275,11 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 			}
 			return 0
 		}
+		showSrc := opts.Source == model.SourceAll || opts.Source == model.SourceSh || opts.Source == model.SourceApp || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira
 		for _, s := range qres.Sessions {
-			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira, opts.NativeTitle)
+			writeDetailItem(stdout, s, showSrc, opts.NativeTitle)
 		}
-		fmt.Fprintln(stdout, strings.Repeat("-", 80))
+		writeDetailDivider(stdout)
 		writeTokenFallbackWarning(stdout, qres.TokenFallbackWarning)
 		return 0
 	}
@@ -334,10 +349,11 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		if hasAnyQuery {
 			fmt.Fprintf(stdout, "检索范围: %s\n", searchScope)
 		}
+		showSrc := opts.Source == model.SourceAll || opts.Source == model.SourceSh || opts.Source == model.SourceApp || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira
 		for _, s := range qres.Sessions {
-			writeDetailItem(stdout, s, opts.Source == model.SourceAll || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira, opts.NativeTitle)
+			writeDetailItem(stdout, s, showSrc, opts.NativeTitle)
 		}
-		fmt.Fprintln(stdout, strings.Repeat("-", 80))
+		writeDetailDivider(stdout)
 		writeResultCount(stdout, len(qres.Sessions), qres.MatchedCount)
 		writeTokenFallbackWarning(stdout, qres.TokenFallbackWarning)
 		return 0
@@ -345,7 +361,7 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 
 	RenderTable(stdout, opts, qres.Sessions, searchScope, hasAnyQuery)
 	writeResultCount(stdout, len(qres.Sessions), qres.MatchedCount)
-	if opts.Source != model.SourceWorkBuddy || opts.Tokens || strings.EqualFold(opts.SortBy, "tokens") {
+	if !model.IsWorkBuddyFamily(opts.Source) || opts.Tokens || strings.EqualFold(opts.SortBy, "tokens") {
 		writeTokenFallbackWarning(stdout, qres.TokenFallbackWarning)
 	}
 	return 0

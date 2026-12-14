@@ -116,7 +116,7 @@ func TestCodeBuddyAdapterT3TaggingAndTokenIdentity(t *testing.T) {
 	}
 
 	t3Row := rows["01a22b9a-8607-7774-b1a2-0c34bc656122"]
-	assertFieldEqual(t, "cb-t3", "01a22b9a", "Source", "t3-cdb", t3Row["Source"])
+	assertFieldEqual(t, "cb-t3", "01a22b9a", "Source", "t3.codebuddy", t3Row["Source"])
 	assertFieldEqual(t, "cb-t3", "01a22b9a", "Title", "T3 CodeBuddy 会话标题", t3Row["Title"])
 	assertFieldEqual(t, "cb-t3", "01a22b9a", "Model", "hy4-flash-free", t3Row["Model"])
 	assertFieldEqual(t, "cb-t3", "01a22b9a", "InputTokens", float64(31557), t3Row["InputTokens"])
@@ -128,12 +128,12 @@ func TestCodeBuddyAdapterT3TaggingAndTokenIdentity(t *testing.T) {
 	assertFieldEqual(t, "cb-t3", "01a22b9a", "Credits", float64(0), t3Row["Credits"])
 
 	subRow := rows["agent-abc12345"]
-	assertFieldEqual(t, "cb-sub", "agent-abc12345", "Source", "t3-cdb", subRow["Source"])
+	assertFieldEqual(t, "cb-sub", "agent-abc12345", "Source", "t3.codebuddy", subRow["Source"])
 	assertFieldEqual(t, "cb-sub", "agent-abc12345", "IsSubagent", true, subRow["IsSubagent"])
 	assertFieldEqual(t, "cb-sub", "agent-abc12345", "ParentSessionId", "01a22b9a-8607-7774-b1a2-0c34bc656122", subRow["ParentSessionId"])
 
 	natRow := rows["22222222-3333-4444-5555-666666666666"]
-	assertFieldEqual(t, "cb-native", "22222222", "Source", "codebuddy", natRow["Source"])
+	assertFieldEqual(t, "cb-native", "22222222", "Source", "sh.codebuddy", natRow["Source"])
 	assertFieldEqual(t, "cb-native", "22222222", "Title", "接口重构定稿", natRow["Title"])
 	assertFieldEqual(t, "cb-native", "22222222", "Model", "glm-5.4", natRow["Model"])
 	assertFieldEqual(t, "cb-native", "22222222", "Credits", float64(0.54), natRow["Credits"])
@@ -146,8 +146,8 @@ func TestCodeBuddyAdapterT3TaggingAndTokenIdentity(t *testing.T) {
 	// B) Family table view auto-shows Source and Status columns when t3-cdb is present, and respects -HideStatus
 	out.Reset()
 	code = Run([]string{"codebuddy", "-RootPath", cbRoot, "-Global", "-CachePath", cachePath}, &out, &errBuf)
-	if code != 0 || !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "Status") || !strings.Contains(out.String(), "completed") || !strings.Contains(out.String(), "t3-cdb") || !strings.Contains(out.String(), "codebuddy") {
-		t.Errorf("expected Source & Status columns with codebuddy & t3-cdb in table output (code=%d):\n%s", code, out.String())
+	if code != 0 || !strings.Contains(out.String(), "Source") || !strings.Contains(out.String(), "Status") || !strings.Contains(out.String(), "completed") || !strings.Contains(out.String(), "t3.codebuddy") || !strings.Contains(out.String(), "sh.codebuddy") {
+		t.Errorf("expected Source & Status columns with sh.codebuddy & t3.codebuddy in table output (code=%d):\n%s", code, out.String())
 	}
 	out.Reset()
 	code = Run([]string{"codebuddy", "-RootPath", cbRoot, "-Global", "-HideStatus", "-CachePath", cachePath}, &out, &errBuf)
@@ -163,15 +163,15 @@ func TestCodeBuddyAdapterT3TaggingAndTokenIdentity(t *testing.T) {
 			t.Fatalf("%s exit=%d stderr=%s", selector, code, errBuf.String())
 		}
 		t3Only := parseJSONArrayOrObject(t, out.Bytes())
-		if len(t3Only) != 1 || t3Only[0]["Source"] != "t3-cdb" || t3Only[0]["SessionId"] != "01a22b9a-8607-7774-b1a2-0c34bc656122" {
-			t.Fatalf("expected 1 main t3-cdb session for %s, got: %v", selector, out.String())
+		if len(t3Only) != 1 || t3Only[0]["Source"] != "t3.codebuddy" || t3Only[0]["SessionId"] != "01a22b9a-8607-7774-b1a2-0c34bc656122" {
+			t.Fatalf("expected 1 main t3.codebuddy session for %s, got: %v", selector, out.String())
 		}
 	}
 
 	// D) Short-ID detail view (`-s`)
 	out.Reset()
 	code = Run([]string{"codebuddy", "-RootPath", cbRoot, "-s", "01a22b9a", "-CachePath", cachePath}, &out, &errBuf)
-	if code != 0 || !strings.Contains(out.String(), "Source:") || !strings.Contains(out.String(), "t3-cdb") || !strings.Contains(out.String(), "32,647") {
+	if code != 0 || !strings.Contains(out.String(), "Source:") || !strings.Contains(out.String(), "t3.codebuddy") || !strings.Contains(out.String(), "32,647") {
 		t.Errorf("detail -s view unexpected (code=%d):\n%s", code, out.String())
 	}
 

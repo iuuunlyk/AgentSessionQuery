@@ -194,9 +194,9 @@ func TestOrthogonalEndToEndPureCLIFilterAndJSONFields(t *testing.T) {
 	if len(cliRows) != 1 || cliRows[0]["SessionId"] != "22222222-2222-2222-2222-222222222222" {
 		t.Fatalf("expected only native claude CLI row, got: %s", out.String())
 	}
-	assertFieldEqual(t, "cl-cli", "22222222", "Source", "claude", cliRows[0]["Source"])
+	assertFieldEqual(t, "cl-cli", "22222222", "Source", "sh.claude", cliRows[0]["Source"])
 	assertFieldEqual(t, "cl-cli", "22222222", "Engine", "claude", cliRows[0]["Engine"])
-	assertFieldEqual(t, "cl-cli", "22222222", "Host", "cli", cliRows[0]["Host"])
+	assertFieldEqual(t, "cl-cli", "22222222", "Host", "sh", cliRows[0]["Host"])
 
 	// 2) `asq -ai claude -host orca` (omitted positional source!) returns ONLY or-cld
 	out.Reset()
@@ -209,7 +209,7 @@ func TestOrthogonalEndToEndPureCLIFilterAndJSONFields(t *testing.T) {
 	if len(orcaRows) != 1 || orcaRows[0]["SessionId"] != "11111111-1111-1111-1111-111111111111" {
 		t.Fatalf("expected only or-cld row, got: %s", out.String())
 	}
-	assertFieldEqual(t, "cl-orca", "11111111", "Source", "or-cld", orcaRows[0]["Source"])
+	assertFieldEqual(t, "cl-orca", "11111111", "Source", "orca.claude", orcaRows[0]["Source"])
 	assertFieldEqual(t, "cl-orca", "11111111", "Engine", "claude", orcaRows[0]["Engine"])
 	assertFieldEqual(t, "cl-orca", "11111111", "Host", "orca", orcaRows[0]["Host"])
 
@@ -226,5 +226,5 @@ func TestOrthogonalEndToEndPureCLIFilterAndJSONFields(t *testing.T) {
 		t.Fatalf("expected 1 workbuddy row, got %d", len(wbRows))
 	}
 	assertFieldEqual(t, "wb", "row0", "Engine", "workbuddy", wbRows[0]["Engine"])
-	assertFieldEqual(t, "wb", "row0", "Host", "desktop", wbRows[0]["Host"])
+	assertFieldEqual(t, "wb", "row0", "Host", "app", wbRows[0]["Host"])
 }

@@ -57,15 +57,15 @@ func positionalDimensions(src string) ([]string, []string) {
 	switch src {
 	case "", model.SourceAll:
 		return model.AllEngines, model.AllHosts
-	case model.SourceCodex, model.SourceClaude, model.SourceWorkBuddy,
-		model.SourceCodeBuddy, model.SourceAgy, model.SourceKimi, model.SourceGemini:
+	case model.EngineCodex, model.EngineClaude, model.EngineWorkBuddy,
+		model.EngineCodeBuddy, model.EngineAgy, model.EngineKimi, model.EngineGemini:
 		return []string{src}, model.AllHosts
-	case model.SourceAntigravity:
+	case "antigravity":
 		return []string{model.EngineAgy}, model.AllHosts
-	case model.SourceAgyDesktop:
-		return []string{model.EngineAgy}, []string{model.HostDesktop}
-	case model.SourceKimiDesktop:
-		return []string{model.EngineKimi}, []string{model.HostDesktop}
+	case model.SourceSh:
+		return model.AllEngines, []string{model.HostSh}
+	case model.SourceApp:
+		return model.AllEngines, []string{model.HostApp}
 	case model.SourceT3:
 		return model.AllEngines, []string{model.HostT3}
 	case model.SourceOrca:
@@ -109,7 +109,7 @@ func resolveDimensions(opts *Options) error {
 			hostAliases,
 			model.AllHosts,
 			"-host",
-			"cli / desktop（或 app）/ t3 / orca（或 or）/ mira（或 mr）",
+			"sh（或 cli）/ app（或 desktop）/ t3 / orca（或 or）/ mira（或 mr）",
 		)
 		if err != nil {
 			return err
@@ -177,9 +177,25 @@ func resolveEmptyTargetLabel(opts *Options) string {
 	if opts.RawAi == "" && opts.RawHost == "" {
 		switch opts.Source {
 		case model.SourceAntigravity:
-			return "Antigravity (agy)"
+			return "Antigravity CLI (sh.agy)"
 		case model.SourceAgyDesktop:
-			return "Antigravity Desktop"
+			return "Antigravity Desktop (app.agy)"
+		case model.SourceCodex:
+			return "Codex CLI (sh.codex)"
+		case model.SourceClaude:
+			return "Claude Code CLI (sh.claude)"
+		case model.SourceCodeBuddy:
+			return "CodeBuddy CLI (sh.codebuddy)"
+		case model.SourceKimi:
+			return "Kimi Code CLI (sh.kimi)"
+		case model.SourceGemini:
+			return "Gemini CLI (sh.gemini)"
+		case model.SourceWorkBuddy:
+			return "WorkBuddy (app.workbuddy)"
+		case model.SourceSh:
+			return "终端直连 CLI (sh)"
+		case model.SourceApp:
+			return "官方桌面端 (app)"
 		case model.SourceT3Agy:
 			return "T3 Code (Antigravity)"
 		case model.SourceT3Claude:
@@ -215,7 +231,7 @@ func resolveEmptyTargetLabel(opts *Options) string {
 		case model.SourceMira:
 			return "Mira"
 		case model.SourceKimiDesktop:
-			return "Kimi Desktop"
+			return "Kimi Desktop (app.kimiwork)"
 		default:
 			return ""
 		}

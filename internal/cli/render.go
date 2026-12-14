@@ -17,12 +17,6 @@ import (
 
 const ScreenLimit = 200
 
-const (
-	ansiCyan     = "\x1b[36m"
-	ansiDarkGray = "\x1b[90m"
-	ansiReset    = "\x1b[0m"
-)
-
 func isTerminal(w io.Writer) bool {
 	if f, ok := w.(*os.File); ok {
 		return isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
@@ -138,7 +132,7 @@ func writeResultCount(w io.Writer, count, matchedCount int) {
 			base += fmt.Sprintf("（参数 '-n %d' 可显示全）", matchedCount)
 		}
 	}
-	if isTerminal(w) {
+	if useColor(w) {
 		fmt.Fprintf(w, "%s>>>>>>>>%s %s %s<<<<<<<<%s\n", ansiCyan, ansiReset, base, ansiCyan, ansiReset)
 	} else {
 		fmt.Fprintf(w, ">>>>>>>> %s <<<<<<<<\n", base)
@@ -150,8 +144,8 @@ func writeTokenFallbackWarning(w io.Writer, detected bool) {
 		return
 	}
 	const msg = "WARNING: 当前结果中部分 WorkBuddy 会话未找到 transcript，Tokens 已退化到 session_usage.used 兜底口径（仅供量级参考，非精确值）。"
-	if isTerminal(w) {
-		fmt.Fprintf(w, "%s%s%s\n", ansiDarkGray, msg, ansiReset)
+	if useColor(w) {
+		fmt.Fprintf(w, "%s%s%s\n", ansiYellow, msg, ansiReset)
 	} else {
 		fmt.Fprintln(w, msg)
 	}
@@ -184,7 +178,8 @@ func writeElapsed(w io.Writer, elapsed time.Duration) {
 	}
 	now := time.Now()
 	line += fmt.Sprintf(" | 查询时间: %s (%s)", now.Format("2006-01-02 15:04:05"), utcOffsetLabel(now))
-	fmt.Fprintln(w, line)
+	st := newStyler(w)
+	fmt.Fprintln(w, st.muted(line))
 }
 
 // ---------- JSON Contract Rendering (v1.7.5 field parity) ----------
@@ -209,9 +204,13 @@ type codexJSONRow struct {
 	LastActivity     string  `json:"LastActivity"`
 	WorkspacePath    string  `json:"WorkspacePath"`
 	Model            *string `json:"Model"`
-	Status           string  `json:"Status,omitempty"`
-	AdoptedFrom      string  `json:"AdoptedFrom,omitempty"`
-	Tokens           int64   `json:"Tokens"`
+	Status           string                  `json:"Status,omitempty"`
+	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
+	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
+	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
+	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
+	Tokens           int64                   `json:"Tokens"`
 	InputTokens      int64   `json:"InputTokens"`
 	OutputTokens     int64   `json:"OutputTokens"`
 	CacheReadTokens  int64   `json:"CacheReadTokens"`
@@ -235,9 +234,13 @@ type claudeJSONRow struct {
 	MessageCount     *int64  `json:"MessageCount"`
 	RoutingName      string  `json:"RoutingName"`
 	Model            *string `json:"Model"`
-	Status           string  `json:"Status,omitempty"`
-	AdoptedFrom      string  `json:"AdoptedFrom,omitempty"`
-	Tokens           int64   `json:"Tokens"`
+	Status           string                  `json:"Status,omitempty"`
+	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
+	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
+	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
+	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
+	Tokens           int64                   `json:"Tokens"`
 	InputTokens      int64   `json:"InputTokens"`
 	OutputTokens     int64   `json:"OutputTokens"`
 	CacheReadTokens  int64   `json:"CacheReadTokens"`
@@ -283,9 +286,13 @@ type agyJSONRow struct {
 	NativeTitle      string  `json:"NativeTitle,omitempty"`
 	WorkspacePath    string  `json:"WorkspacePath"`
 	Model            *string `json:"Model"`
-	Status           string  `json:"Status"`
-	AdoptedFrom      string  `json:"AdoptedFrom,omitempty"`
-	LastActivity     string  `json:"LastActivity"`
+	Status           string                  `json:"Status"`
+	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
+	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
+	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
+	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
+	LastActivity     string                  `json:"LastActivity"`
 	Tokens           int64   `json:"Tokens"`
 	InputTokens      int64   `json:"InputTokens"`
 	OutputTokens     int64   `json:"OutputTokens"`
@@ -308,9 +315,13 @@ type codebuddyJSONRow struct {
 	NativeTitle      string   `json:"NativeTitle,omitempty"`
 	WorkspacePath    string   `json:"WorkspacePath"`
 	Model            *string  `json:"Model"`
-	Status           string   `json:"Status"`
-	AdoptedFrom      string   `json:"AdoptedFrom,omitempty"`
-	LastActivity     string   `json:"LastActivity"`
+	Status           string                  `json:"Status"`
+	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
+	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
+	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
+	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
+	LastActivity     string                  `json:"LastActivity"`
 	Tokens           int64    `json:"Tokens"`
 	InputTokens      int64    `json:"InputTokens"`
 	OutputTokens     int64    `json:"OutputTokens"`
@@ -356,9 +367,13 @@ type kimiJSONRow struct {
 	NativeTitle      string  `json:"NativeTitle,omitempty"`
 	WorkspacePath    string  `json:"WorkspacePath"`
 	Model            *string `json:"Model"`
-	Status           string  `json:"Status"`
-	AdoptedFrom      string  `json:"AdoptedFrom,omitempty"`
-	LastActivity     string  `json:"LastActivity"`
+	Status           string                  `json:"Status"`
+	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
+	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
+	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
+	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
+	LastActivity     string                  `json:"LastActivity"`
 	Tokens           int64   `json:"Tokens"`
 	InputTokens      int64   `json:"InputTokens"`
 	OutputTokens     int64   `json:"OutputTokens"`
@@ -393,9 +408,13 @@ type allJSONRow struct {
 	ActualCredits    *float64 `json:"ActualCredits"`
 	Requests         int64    `json:"Requests"`
 	Turns            int64    `json:"Turns"`
-	Status           string   `json:"Status"`
-	AdoptedFrom      string   `json:"AdoptedFrom,omitempty"`
-	IsSubagent       bool     `json:"IsSubagent"`
+	Status           string                  `json:"Status"`
+	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
+	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
+	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
+	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
+	IsSubagent       bool                    `json:"IsSubagent"`
 	ParentSessionId  string   `json:"ParentSessionId,omitempty"`
 	TranscriptPath   string   `json:"TranscriptPath"`
 	ResumeCommand    string   `json:"ResumeCommand"`
@@ -421,6 +440,10 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
+				OrcaSessionId:    s.OrcaSessionID,
+				OrcaRewound:      s.OrcaRewound,
+				OrcaSegmentCount: s.OrcaSegmentCount,
+				OrcaSwitches:     s.OrcaSwitches,
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
 				OutputTokens:     s.Tokens.Output,
@@ -451,6 +474,10 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
+				OrcaSessionId:    s.OrcaSessionID,
+				OrcaRewound:      s.OrcaRewound,
+				OrcaSegmentCount: s.OrcaSegmentCount,
+				OrcaSwitches:     s.OrcaSwitches,
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
 				OutputTokens:     s.Tokens.Output,
@@ -462,7 +489,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 			})
 		}
 		payload = rows
-	case source == model.SourceWorkBuddy:
+	case model.IsWorkBuddyFamily(source):
 		rows := make([]workbuddyJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, workbuddyJSONRow{
@@ -507,6 +534,10 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
+				OrcaSessionId:    s.OrcaSessionID,
+				OrcaRewound:      s.OrcaRewound,
+				OrcaSegmentCount: s.OrcaSegmentCount,
+				OrcaSwitches:     s.OrcaSwitches,
 				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
@@ -536,6 +567,10 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
+				OrcaSessionId:    s.OrcaSessionID,
+				OrcaRewound:      s.OrcaRewound,
+				OrcaSegmentCount: s.OrcaSegmentCount,
+				OrcaSwitches:     s.OrcaSwitches,
 				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
@@ -567,6 +602,10 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Model:            strPtrIf(s.HasModel, s.Model),
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
+				OrcaSessionId:    s.OrcaSessionID,
+				OrcaRewound:      s.OrcaRewound,
+				OrcaSegmentCount: s.OrcaSegmentCount,
+				OrcaSwitches:     s.OrcaSwitches,
 				LastActivity:     formatTime(s.LastActivity, "2006-01-02 15:04:05"),
 				Tokens:           s.Tokens.Total,
 				InputTokens:      s.Tokens.Input,
@@ -583,7 +622,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 			})
 		}
 		payload = rows
-	case source == model.SourceGemini:
+	case model.IsGeminiFamily(source):
 		rows := make([]geminiJSONRow, 0, len(sessions))
 		for _, s := range sessions {
 			rows = append(rows, geminiJSONRow{
@@ -633,6 +672,10 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Turns:            s.Turns,
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
+				OrcaSessionId:    s.OrcaSessionID,
+				OrcaRewound:      s.OrcaRewound,
+				OrcaSegmentCount: s.OrcaSegmentCount,
+				OrcaSwitches:     s.OrcaSwitches,
 				IsSubagent:       s.IsSubagent,
 				ParentSessionId:  s.ParentSessionID,
 				TranscriptPath:   s.TranscriptPath,
@@ -649,152 +692,182 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 
 // ---------- Detail Rendering (-s / -c) ----------
 
-func writeTitleLines(w io.Writer, s model.Session, showNativeTitle bool) {
-	fmt.Fprintf(w, "%-17s %s\n", "Title:", s.Title)
+func writeTitleLines(w io.Writer, st styler, s model.Session, showNativeTitle bool) {
+	fmt.Fprintf(w, "%s %s\n", st.key(fmt.Sprintf("%-17s", "Title:")), st.bold(s.Title))
 	if strings.TrimSpace(s.NativeTitle) != "" && (showNativeTitle || s.NativeTitle != s.Title) {
-		fmt.Fprintf(w, "%-17s %s\n", "NativeTitle:", s.NativeTitle)
+		fmt.Fprintf(w, "%s %s\n", st.key(fmt.Sprintf("%-17s", "NativeTitle:")), s.NativeTitle)
 	}
 }
 
+func writeDetailDivider(w io.Writer) {
+	st := newStyler(w)
+	fmt.Fprintln(w, st.muted(strings.Repeat("-", 80)))
+}
+
 func writeDetailItem(w io.Writer, s model.Session, showSource, showNativeTitle bool) {
-	fmt.Fprintln(w, strings.Repeat("-", 80))
+	st := newStyler(w)
+	kv := func(label, val string) {
+		fmt.Fprintf(w, "%s %s\n", st.key(fmt.Sprintf("%-17s", label)), val)
+	}
+	numKV := func(label, val string) {
+		fmt.Fprintf(w, "%s %15s\n", st.key(fmt.Sprintf("%-22s", label)), val)
+	}
+
+	fmt.Fprintln(w, st.muted(strings.Repeat("-", 80)))
 	if showSource || model.IsAgyFamily(s.Source) || model.IsHostedSource(s.Source) || s.Source == model.SourceKimiDesktop {
-		fmt.Fprintf(w, "%-17s %s\n", "Source:", s.Source)
+		kv("Source:", st.source(s.Source))
 	}
 	if strings.TrimSpace(s.AdoptedFrom) != "" {
-		fmt.Fprintf(w, "%-17s %s\n", "AdoptedFrom:", s.AdoptedFrom)
+		kv("AdoptedFrom:", st.adopted(s.AdoptedFrom))
+	}
+	if strings.TrimSpace(s.OrcaSessionID) != "" {
+		kv("OrcaSessionId:", st.source(s.OrcaSessionID))
+		if s.OrcaSegmentCount > 1 || len(s.OrcaSwitches) > 0 {
+			shortOID := model.FormatListSessionID(s.OrcaSessionID, false)
+			var parts []string
+			if s.OrcaSegmentCount > 0 {
+				parts = append(parts, fmt.Sprintf("共 %d 段", s.OrcaSegmentCount))
+			}
+			if len(s.OrcaSwitches) > 0 {
+				parts = append(parts, fmt.Sprintf("%d 次切换", len(s.OrcaSwitches)))
+			}
+			kv("OrcaChain:", st.warn(fmt.Sprintf("%s（运行 asq -s %s -g 查看整链汇总）", strings.Join(parts, "，"), shortOID)))
+		}
+		if s.OrcaRewound {
+			kv("OrcaRewound:", st.warn("true（该段已被 rewind 回退）"))
+		}
 	}
 	switch {
 	case model.IsCodexFamily(s.Source):
-		fmt.Fprintf(w, "%-17s %s\n", "Lane:", s.Lane)
-		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
-		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		writeTitleLines(w, s, showNativeTitle)
-		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
-		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
+		kv("Lane:", s.Lane)
+		kv("SessionId:", s.SessionID)
+		kv("LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
+		writeTitleLines(w, st, s, showNativeTitle)
+		kv("WorkspacePath:", s.WorkspacePath)
+		kv("Model:", model.DisplayModel(s.Model))
 		if strings.TrimSpace(s.Status) != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
+			kv("Status:", st.status(s.Status))
 		}
-		writeTokenTree(w, s.Tokens)
-		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
-		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
-		fmt.Fprintf(w, "%-17s %s\n", "ResumeCommand:", s.ResumeCommand)
+		writeTokenTree(w, st, s.Tokens)
+		numKV("Requests:", FormatIntComma(s.Requests))
+		numKV("Turns:", FormatIntComma(s.Turns))
+		kv("ResumeCommand:", s.ResumeCommand)
 	case model.IsClaudeFamily(s.Source):
-		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
-		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		writeTitleLines(w, s, showNativeTitle)
-		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
-		fmt.Fprintf(w, "%-17s %s\n", "RoutingName:", s.RoutingName)
-		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
+		kv("SessionId:", s.SessionID)
+		kv("LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
+		writeTitleLines(w, st, s, showNativeTitle)
+		kv("WorkspacePath:", s.WorkspacePath)
+		kv("RoutingName:", s.RoutingName)
+		kv("Model:", model.DisplayModel(s.Model))
 		if strings.TrimSpace(s.Status) != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
+			kv("Status:", st.status(s.Status))
 		}
-		writeTokenTree(w, s.Tokens)
-		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
-		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
-		fmt.Fprintf(w, "%-17s %s\n", "GitBranch:", s.GitBranch)
-		fmt.Fprintf(w, "%-17s %s\n", "Mode:", s.Mode)
+		writeTokenTree(w, st, s.Tokens)
+		numKV("Requests:", FormatIntComma(s.Requests))
+		numKV("Turns:", FormatIntComma(s.Turns))
+		kv("GitBranch:", s.GitBranch)
+		kv("Mode:", s.Mode)
 		msgCnt := ""
 		if s.MessageCount != nil {
 			msgCnt = strconv.FormatInt(*s.MessageCount, 10)
 		}
-		fmt.Fprintf(w, "%-17s %s\n", "MessageCount:", msgCnt)
-		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
-		fmt.Fprintf(w, "%-17s %s\n", "ResumeCommand:", s.ResumeCommand)
+		kv("MessageCount:", msgCnt)
+		kv("TranscriptPath:", s.TranscriptPath)
+		kv("ResumeCommand:", s.ResumeCommand)
 	case model.IsAgyFamily(s.Source):
-		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
-		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		writeTitleLines(w, s, showNativeTitle)
-		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
-		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
-		fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
-		writeTokenTree(w, s.Tokens)
-		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
-		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
+		kv("SessionId:", s.SessionID)
+		kv("LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
+		writeTitleLines(w, st, s, showNativeTitle)
+		kv("WorkspacePath:", s.WorkspacePath)
+		kv("Model:", model.DisplayModel(s.Model))
+		kv("Status:", st.status(s.Status))
+		writeTokenTree(w, st, s.Tokens)
+		numKV("Requests:", FormatIntComma(s.Requests))
+		numKV("Turns:", FormatIntComma(s.Turns))
 		if s.ParentSessionID != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "ParentSessionId:", s.ParentSessionID)
+			kv("ParentSessionId:", s.ParentSessionID)
 		}
-		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
+		kv("TranscriptPath:", s.TranscriptPath)
 	case model.IsCodeBuddyFamily(s.Source):
-		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
-		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		writeTitleLines(w, s, showNativeTitle)
-		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
-		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
+		kv("SessionId:", s.SessionID)
+		kv("LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
+		writeTitleLines(w, st, s, showNativeTitle)
+		kv("WorkspacePath:", s.WorkspacePath)
+		kv("Model:", model.DisplayModel(s.Model))
 		if strings.TrimSpace(s.Status) != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
+			kv("Status:", st.status(s.Status))
 		}
-		writeTokenTree(w, s.Tokens)
+		writeTokenTree(w, st, s.Tokens)
 		if s.Credits != nil {
-			fmt.Fprintf(w, "%-22s %15s\n", "Credits:", FormatCreditsDisplay(s, false))
+			numKV("Credits:", FormatCreditsDisplay(s, false))
 		}
-		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
-		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
+		numKV("Requests:", FormatIntComma(s.Requests))
+		numKV("Turns:", FormatIntComma(s.Turns))
 		if s.ParentSessionID != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "ParentSessionId:", s.ParentSessionID)
+			kv("ParentSessionId:", s.ParentSessionID)
 		}
-		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
+		kv("TranscriptPath:", s.TranscriptPath)
 		if s.ResumeCommand != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "ResumeCommand:", s.ResumeCommand)
+			kv("ResumeCommand:", s.ResumeCommand)
 		}
 	case model.IsKimiFamily(s.Source):
-		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
-		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		writeTitleLines(w, s, showNativeTitle)
-		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
-		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
+		kv("SessionId:", s.SessionID)
+		kv("LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
+		writeTitleLines(w, st, s, showNativeTitle)
+		kv("WorkspacePath:", s.WorkspacePath)
+		kv("Model:", model.DisplayModel(s.Model))
 		if strings.TrimSpace(s.Status) != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
+			kv("Status:", st.status(s.Status))
 		}
-		writeTokenTree(w, s.Tokens)
-		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
-		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
+		writeTokenTree(w, st, s.Tokens)
+		numKV("Requests:", FormatIntComma(s.Requests))
+		numKV("Turns:", FormatIntComma(s.Turns))
 		if s.ParentSessionID != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "ParentSessionId:", s.ParentSessionID)
+			kv("ParentSessionId:", s.ParentSessionID)
 		}
-		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
+		kv("TranscriptPath:", s.TranscriptPath)
 		if s.ResumeCommand != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "ResumeCommand:", s.ResumeCommand)
+			kv("ResumeCommand:", s.ResumeCommand)
 		}
 	case s.Source == model.SourceGemini:
-		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
-		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		writeTitleLines(w, s, showNativeTitle)
-		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
-		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
-		writeTokenTree(w, s.Tokens)
-		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
-		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
+		kv("SessionId:", s.SessionID)
+		kv("LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
+		writeTitleLines(w, st, s, showNativeTitle)
+		kv("WorkspacePath:", s.WorkspacePath)
+		kv("Model:", model.DisplayModel(s.Model))
+		writeTokenTree(w, st, s.Tokens)
+		numKV("Requests:", FormatIntComma(s.Requests))
+		numKV("Turns:", FormatIntComma(s.Turns))
 		if s.ParentSessionID != "" {
-			fmt.Fprintf(w, "%-17s %s\n", "ParentSessionId:", s.ParentSessionID)
+			kv("ParentSessionId:", s.ParentSessionID)
 		}
-		fmt.Fprintf(w, "%-17s %s\n", "TranscriptPath:", s.TranscriptPath)
+		kv("TranscriptPath:", s.TranscriptPath)
 	default: // workbuddy
-		fmt.Fprintf(w, "%-17s %s\n", "SessionId:", s.SessionID)
-		fmt.Fprintf(w, "%-17s %s\n", "Type:", s.Type)
-		fmt.Fprintf(w, "%-17s %s\n", "LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
-		writeTitleLines(w, s, showNativeTitle)
-		fmt.Fprintf(w, "%-17s %s\n", "WorkspacePath:", s.WorkspacePath)
-		fmt.Fprintf(w, "%-17s %s\n", "Model:", model.DisplayModel(s.Model))
-		writeTokenTree(w, s.Tokens)
-		fmt.Fprintf(w, "%-22s %15s\n", "Credits:", FormatCreditsDisplay(s, false))
-		fmt.Fprintf(w, "%-22s %15s\n", "ActualCredits:", FormatCreditsDisplay(s, true))
-		fmt.Fprintf(w, "%-22s %15s\n", "Requests:", FormatIntComma(s.Requests))
-		fmt.Fprintf(w, "%-22s %15s\n", "Turns:", FormatIntComma(s.Turns))
-		fmt.Fprintf(w, "%-17s %s\n", "Mode:", s.Mode)
-		fmt.Fprintf(w, "%-17s %s\n", "SourceMode:", s.SourceMode)
-		fmt.Fprintf(w, "%-17s %s\n", "PermissionMode:", s.PermissionMode)
-		fmt.Fprintf(w, "%-17s %s\n", "Status:", s.Status)
+		kv("SessionId:", s.SessionID)
+		kv("Type:", s.Type)
+		kv("LastActivity:", formatTime(s.LastActivity, "2006-01-02 15:04:05"))
+		writeTitleLines(w, st, s, showNativeTitle)
+		kv("WorkspacePath:", s.WorkspacePath)
+		kv("Model:", model.DisplayModel(s.Model))
+		writeTokenTree(w, st, s.Tokens)
+		numKV("Credits:", FormatCreditsDisplay(s, false))
+		numKV("ActualCredits:", FormatCreditsDisplay(s, true))
+		numKV("Requests:", FormatIntComma(s.Requests))
+		numKV("Turns:", FormatIntComma(s.Turns))
+		kv("Mode:", s.Mode)
+		kv("SourceMode:", s.SourceMode)
+		kv("PermissionMode:", s.PermissionMode)
+		kv("Status:", st.status(s.Status))
 	}
 }
 
-func writeTokenTree(w io.Writer, t model.TokenBreakdown) {
-	fmt.Fprintf(w, "%-22s %15s\n", "Tokens:", FormatIntComma(t.Total))
-	fmt.Fprintf(w, "%-22s %15s\n", "  ├─ InputTokens:", FormatIntComma(t.Input))
-	fmt.Fprintf(w, "%-22s %15s\n", "  ├─ OutputTokens:", FormatIntComma(t.Output))
-	fmt.Fprintf(w, "%-22s %15s\n", "  ├─ CacheReadTokens:", FormatIntComma(t.CacheRead))
-	fmt.Fprintf(w, "%-22s %15s\n", "  ├─ CacheWriteTokens:", FormatIntComma(t.CacheWrite))
-	fmt.Fprintf(w, "%-22s %15s\n", "  └─ ReasoningTokens:", FormatIntComma(t.Reasoning))
+func writeTokenTree(w io.Writer, st styler, t model.TokenBreakdown) {
+	fmt.Fprintf(w, "%s %s\n", st.key(fmt.Sprintf("%-22s", "Tokens:")), st.bold(fmt.Sprintf("%15s", FormatIntComma(t.Total))))
+	fmt.Fprintf(w, "%s %15s\n", st.muted(fmt.Sprintf("%-22s", "  ├─ InputTokens:")), FormatIntComma(t.Input))
+	fmt.Fprintf(w, "%s %15s\n", st.muted(fmt.Sprintf("%-22s", "  ├─ OutputTokens:")), FormatIntComma(t.Output))
+	fmt.Fprintf(w, "%s %15s\n", st.muted(fmt.Sprintf("%-22s", "  ├─ CacheReadTokens:")), FormatIntComma(t.CacheRead))
+	fmt.Fprintf(w, "%s %15s\n", st.muted(fmt.Sprintf("%-22s", "  ├─ CacheWriteTokens:")), FormatIntComma(t.CacheWrite))
+	fmt.Fprintf(w, "%s %15s\n", st.muted(fmt.Sprintf("%-22s", "  └─ ReasoningTokens:")), FormatIntComma(t.Reasoning))
 }
 
 // ---------- Declarative Table Renderer ----------
@@ -920,7 +993,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 	switch {
 	case model.IsCodexFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source != model.SourceCodex || hasAnyNonDefaultSource(sessions, model.SourceCodex) {
+		if (opts.Source != model.EngineCodex && opts.Source != model.SourceCodex) || hasAnyNonDefaultSource(sessions, model.SourceCodex) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols,
@@ -937,7 +1010,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		return cols
 	case model.IsClaudeFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source != model.SourceClaude || hasAnyNonDefaultSource(sessions, model.SourceClaude) {
+		if (opts.Source != model.EngineClaude && opts.Source != model.SourceClaude) || hasAnyNonDefaultSource(sessions, model.SourceClaude) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols, sidCol, timeFullCol)
@@ -948,7 +1021,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
-	case opts.Source == model.SourceWorkBuddy:
+	case model.IsWorkBuddyFamily(opts.Source):
 		cols := []columnDef{
 			{header: "Type", fixedWidth: 5, mode: "end", valueFn: func(s model.Session) string { return s.Type }},
 			sidCol,
@@ -990,7 +1063,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		return cols
 	case model.IsCodeBuddyFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source != model.SourceCodeBuddy || hasAnyNonDefaultSource(sessions, model.SourceCodeBuddy) {
+		if (opts.Source != model.EngineCodeBuddy && opts.Source != model.SourceCodeBuddy) || hasAnyNonDefaultSource(sessions, model.SourceCodeBuddy) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols, sidCol, timeFullCol)
@@ -1019,7 +1092,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		return cols
 	case model.IsKimiFamily(opts.Source):
 		var cols []columnDef
-		if opts.Source != model.SourceKimi || hasAnyNonDefaultSource(sessions, model.SourceKimi) {
+		if (opts.Source != model.EngineKimi && opts.Source != model.SourceKimi) || hasAnyNonDefaultSource(sessions, model.SourceKimi) {
 			cols = append(cols, sourceCol)
 		}
 		cols = append(cols, sidCol, timeFullCol)
@@ -1030,7 +1103,7 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		cols = appendTurnReq(cols)
 		cols = append(cols, wsCol)
 		return cols
-	case opts.Source == model.SourceGemini:
+	case model.IsGeminiFamily(opts.Source):
 		cols := []columnDef{sidCol, timeFullCol}
 		cols = appendTitleCols(cols)
 		cols = append(cols, columnDef{header: "Model", maxWidth: 24, mode: "end", valueFn: func(s model.Session) string { return model.DisplayModel(s.Model) }})
@@ -1077,6 +1150,60 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 	}
 }
 
+// allocateFlexWidths dynamically distributes available terminal columns between Title and WorkspacePath.
+// Whichever column requires less than its proportional share yields all unused columns to the other,
+// avoiding dead whitespace on short titles and unnecessary truncation on long paths/titles.
+func allocateFlexWidths(remaining, titleNeed, wsNeed int, titleRatio float64) (titleW, wsW int) {
+	if titleNeed < 5 {
+		titleNeed = 5
+	}
+	if wsNeed < 13 {
+		wsNeed = 13
+	}
+	if titleNeed+wsNeed <= remaining {
+		return titleNeed, wsNeed
+	}
+
+	minTitle := 14
+	if titleNeed < minTitle {
+		minTitle = titleNeed
+	}
+	minWs := 16
+	if wsNeed < minWs {
+		minWs = wsNeed
+	}
+	if remaining < minTitle+minWs {
+		remaining = minTitle + minWs
+	}
+
+	baseTitle := int(math.Floor(float64(remaining) * titleRatio))
+	if baseTitle < minTitle {
+		baseTitle = minTitle
+	}
+	if baseTitle > remaining-minWs {
+		baseTitle = remaining - minWs
+	}
+	baseWs := remaining - baseTitle
+
+	if titleNeed <= baseTitle {
+		titleW = titleNeed
+		wsW = remaining - titleW
+		if wsW > wsNeed {
+			wsW = wsNeed
+		}
+		return titleW, wsW
+	}
+	if wsNeed <= baseWs {
+		wsW = wsNeed
+		titleW = remaining - wsW
+		if titleW > titleNeed {
+			titleW = titleNeed
+		}
+		return titleW, wsW
+	}
+	return baseTitle, baseWs
+}
+
 func RenderTable(w io.Writer, opts *Options, sessions []model.Session, searchScope string, hasAnyQuery bool) {
 	cols := buildColumns(opts, sessions)
 	widths := make([]int, len(cols))
@@ -1113,44 +1240,50 @@ func RenderTable(w io.Writer, opts *Options, sessions []model.Session, searchSco
 
 	cWidth := consoleWidth()
 	remaining := cWidth - fixedSum
-	if remaining < 56 {
-		remaining = 56
-	}
-
-	titleMax, titleMin, titleRatio := 32, 18, 0.35
-	wsAdj := 0
+	titleRatio := 0.40
 	if model.IsClaudeFamily(opts.Source) {
-		titleMax, titleMin, titleRatio = 40, 20, 0.45
-		wsAdj = 2
+		titleRatio = 0.45
 	}
 
-	titleW := int(math.Floor(float64(remaining) * titleRatio))
-	if titleW > titleMax {
-		titleW = titleMax
-	}
-	if titleW < titleMin {
-		titleW = titleMin
-	}
-	wsW := remaining - titleW - wsAdj
-	if wsW < 20 {
-		wsW = 20
-	}
-	if titleIdx >= 0 {
-		widths[titleIdx] = titleW
-	}
-	if wsIdx >= 0 {
-		widths[wsIdx] = wsW
+	switch {
+	case titleIdx >= 0 && wsIdx >= 0:
+		titleNeed := ColumnWidth(cols[titleIdx].header, values[titleIdx], 0)
+		wsNeed := ColumnWidth(cols[wsIdx].header, values[wsIdx], 0)
+		tw, ww := allocateFlexWidths(remaining, titleNeed, wsNeed, titleRatio)
+		widths[titleIdx] = tw
+		widths[wsIdx] = ww
+	case titleIdx >= 0:
+		titleNeed := ColumnWidth(cols[titleIdx].header, values[titleIdx], 0)
+		if remaining < 14 {
+			remaining = 14
+		}
+		if titleNeed < remaining {
+			widths[titleIdx] = titleNeed
+		} else {
+			widths[titleIdx] = remaining
+		}
+	case wsIdx >= 0:
+		wsNeed := ColumnWidth(cols[wsIdx].header, values[wsIdx], 0)
+		if remaining < 16 {
+			remaining = 16
+		}
+		if wsNeed < remaining {
+			widths[wsIdx] = wsNeed
+		} else {
+			widths[wsIdx] = remaining
+		}
 	}
 
+	st := newStyler(w)
 	if hasAnyQuery {
-		fmt.Fprintf(w, "检索范围: %s\n", searchScope)
+		fmt.Fprintf(w, "%s\n", st.muted(fmt.Sprintf("检索范围: %s", searchScope)))
 	}
 
 	headerCells := make([]string, len(cols))
 	sepCells := make([]string, len(cols))
 	for ci, col := range cols {
-		headerCells[ci] = FormatCell(col.header, widths[ci], "end", col.alignRight)
-		sepCells[ci] = strings.Repeat("-", widths[ci])
+		headerCells[ci] = st.bold(FormatCell(col.header, widths[ci], "end", col.alignRight))
+		sepCells[ci] = st.muted(strings.Repeat("-", widths[ci]))
 	}
 	fmt.Fprintln(w, strings.Join(headerCells, " "))
 	fmt.Fprintln(w, strings.Join(sepCells, " "))
@@ -1158,7 +1291,14 @@ func RenderTable(w io.Writer, opts *Options, sessions []model.Session, searchSco
 	for ri := range sessions {
 		rowCells := make([]string, len(cols))
 		for ci, col := range cols {
-			rowCells[ci] = FormatCell(values[ci][ri], widths[ci], col.mode, col.alignRight)
+			cell := FormatCell(values[ci][ri], widths[ci], col.mode, col.alignRight)
+			switch col.header {
+			case "Source":
+				cell = st.source(cell)
+			case "Status":
+				cell = st.status(cell)
+			}
+			rowCells[ci] = cell
 		}
 		fmt.Fprintln(w, strings.Join(rowCells, " "))
 	}
