@@ -2,7 +2,7 @@
 
 一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.6.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
-支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、桌面客户端 `agy-desktop`、T3 Code、Orca 与 Mira 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca**、**Mira** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
+支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、桌面客户端 `app.agy`、T3 Code、Orca 与 Mira 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca**、**Mira** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
 ---
 
@@ -216,7 +216,7 @@ asq sh -g                                      # 全部终端直连 CLI 会话�
 asq app -g                                     # 全部官方桌面端会话（兼容 asq desktop -g / -host app）
 asq orca.agy -g                                # 仅 Orca 下的 Antigravity 会话（兼容 orca/agy、or-agy）
 asq app.kimiwork -g                            # 仅 Kimi Desktop 桌面端会话（兼容 kimi-desktop）
-asq -s 6cacc3da -g                             # 传入 Orca 会话编号，查看跨引擎切换全链路与汇总 Tokens
+asq -s <orca_session_id> -g                    # 传入 Orca 会话编号（含前 8 位），查看跨引擎切换全链路与汇总 Tokens
 asq workbuddy -g -Tokens -Credits -ActualCredits  # WorkBuddy 列表同时展示 Token 与双积分
 asq workbuddy -s ag-2046da                     # 用列表缩略号直查子智能体详情
 asq all -g -d week -o Tokens -MainOnly         # 本周全客户端主会话按 Token 降序排行
@@ -253,18 +253,19 @@ AgentSessionQuery/
 │   ├── model/                # 统一 Session、TokenBreakdown、QuerySpec 与来源常量
 │   ├── adapter/              # 插件化只读数据源适配器层
 │   │   ├── adapter.go        # 统一 Adapter 接口与流式扫描工具
-│   │   ├── hostmeta.go       # 统一 T3 / Orca 宿主归属与接管履历解析器
-│   │   ├── t3meta/           # 共用只读 ~/.t3/userdata/statev2.sqlite（归属与 T3 界面标题）
-│   │   ├── orcameta/         # 共用只读 %APPDATA%\orca\agent-session-domain.db（Orca 归属/状态/标题）
+│   │   ├── hostmeta.go       # 统一 T3 / Orca / Mira 多宿主仲裁、标题覆盖与接管履历解析器
+│   │   ├── t3meta/           # 共用只读 ~/.t3/userdata/statev2.sqlite（T3 归属、状态与界面标题）
+│   │   ├── orcameta/         # 共用只读 %APPDATA%\orca\agent-session-domain.db（Orca 归属、全链路历史回溯与切换轨迹）
+│   │   ├── mirameta/         # 共用只读 ~/.mirasim/sessions/（Mira 托管归属与界面标题）
 │   │   ├── codex/            # OpenAI Codex（stateful-delta 6 桶算法 + GBK mojibake 修复）
 │   │   ├── claude/           # Claude Code（(message.id, requestId) 去重 MAX 合并 + 模型别名）
 │   │   ├── workbuddy/        # WorkBuddy（只读 SQLite + transcript 解析 + 显示/实际双积分）
 │   │   ├── codebuddy/        # CodeBuddy CLI（单遍流式解析 + 6 桶 Token + 积分 + T3/Orca 归属）
-│   │   ├── kimi/             # Kimi Code CLI（~/.kimi-code state.json + wire.jsonl 用量统计）
-│   │   ├── agy/              # Antigravity（原生 CLI / T3 / Orca 运行态，过滤空探测会话）
+│   │   ├── kimi/             # Kimi Code CLI + Kimi Desktop（app.kimiwork 双根只读与子智能体）
+│   │   ├── agy/              # Antigravity（原生 CLI / app.agy 桌面端 / T3 / Orca / Mira，过滤空探测会话）
 │   │   └── gemini/           # Google Gemini CLI（session-*.json + cached 扣除重算）
-│   ├── index/                # ~/.asq/cache.db 增量派生缓存与统一 FilterAndSort 查询管道
-│   └── cli/                  # 参数解析与中文纠错、并发采集、声明式表格/详情/JSON 渲染、Unicode 宽度引擎
+│   ├── index/                # ~/.asq/cache.db 增量派生缓存（v6）与统一 FilterAndSort 查询管道
+│   └── cli/                  # 参数解析与正交筛选、并发采集、Orca 整链聚合（orca_chain.go）、ANSI 16 语义配色（style.go）、动态列宽与渲染、Unicode 宽度引擎
 ├── testdata/
 │   ├── fixtures/             # 脱敏合成测试样例（Codex / Claude / WorkBuddy，零个人隐私）
 │   └── golden/               # 三源脱敏黄金 JSON 基线（使用 <TESTDATA> 占位符，任意路径可跑）
