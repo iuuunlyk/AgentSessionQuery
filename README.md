@@ -16,6 +16,27 @@
 
 ---
 
+## 效果展示（脱敏示例）
+
+`asq all -g -n 10` — 跨客户端统一检索最近会话（首列按工作台 / 终端直连 / 官方桌面三大形态语义分色）：
+
+![asq all -g -n 10 跨源列表截图](docs/assets/01-asq-list-overview.png)
+
+<details>
+<summary>展开更多示例：<code>asq claude -g -n 1 -c</code>（恢复命令与详情树）及 <code>asq -s &lt;orca_session_id&gt; -g</code>（Orca 跨引擎整链）</summary>
+
+**1. 单会话详情、6 桶 Token 明细树与 `ResumeCommand` 恢复命令（`asq claude -g -n 1 -c`）**
+
+![asq -c 详情与恢复命令截图](docs/assets/03-asq-resume-detail.png)
+
+**2. Orca 逻辑会话跨引擎切换全链路汇总（`asq -s 6c8a4f20 -g`）**
+
+![asq Orca 跨引擎全链路截图](docs/assets/02-asq-orca-chain.png)
+
+</details>
+
+---
+
 ## 核心特性
 
 - **单文件零运行时依赖**：纯 Go 静态编译的单一 `asq.exe`，内嵌纯 Go SQLite 驱动，复制到任意 Windows 机器即可直接运行，不再依赖 PowerShell 7 或外部 Python。
@@ -215,6 +236,7 @@ AgentSessionQuery/
 │   ├── embed.go              # 通过 go:embed 将内置配置编译进二进制
 │   └── model-aliases.json    # Claude 模型别名归一化映射表
 ├── docs/
+│   ├── assets/               # README 脱敏终端展示截图
 │   ├── VERSION_MAP.md        # 对外公开版本号落位登记表与查漏命令
 │   └── v*-release-notes.md   # 各版本发布说明（Release Notes）
 ├── internal/

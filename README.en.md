@@ -14,6 +14,27 @@ With a single command, you can list, search, inspect, and aggregate local sessio
 
 ---
 
+## Screenshots (Sanitized Demo)
+
+`asq all -g -n 10` — Unified cross-client session table with 3-tier host category ANSI 16 semantic colors:
+
+![asq all -g -n 10 overview](docs/assets/01-asq-list-overview.png)
+
+<details>
+<summary>More examples: <code>asq claude -g -n 1 -c</code> (ResumeCommand &amp; 6-bucket tree) and <code>asq -s &lt;orca_session_id&gt; -g</code> (Orca cross-engine chain)</summary>
+
+**1. Single-session detail, 6-bucket token tree &amp; `ResumeCommand` (`asq claude -g -n 1 -c`)**
+
+![asq -c resume detail](docs/assets/03-asq-resume-detail.png)
+
+**2. Orca cross-engine switching timeline &amp; segment summary (`asq -s 6c8a4f20 -g`)**
+
+![asq Orca cross-engine chain](docs/assets/02-asq-orca-chain.png)
+
+</details>
+
+---
+
 ## Key Features
 
 - **Single Binary, Zero Runtime Dependencies**: Pure Go static binary (`asq.exe`) with an embedded pure-Go SQLite driver (`modernc.org/sqlite`). Drop it into your `PATH` on any Windows machine and run immediately.
@@ -192,7 +213,7 @@ AgentSessionQuery/
 ├── .github/workflows/        # GitHub Actions CI (tests & build) and tag release pipeline
 ├── cmd/asq/                  # CLI entrypoint (main.go -> internal/cli.Run)
 ├── configs/                  # Embedded model-aliases.json via go:embed
-├── docs/                     # VERSION_MAP.md and per-release notes
+├── docs/                     # Sanitized README screenshots, VERSION_MAP.md, and release notes
 ├── internal/
 │   ├── model/                # Unified Session, TokenBreakdown, QuerySpec, and source constants
 │   ├── adapter/              # Pluggable read-only adapters (codex, claude, workbuddy, codebuddy, kimi, agy, gemini, hostmeta, t3meta, orcameta, mirameta)
