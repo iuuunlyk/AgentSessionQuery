@@ -721,7 +721,7 @@ func writeDetailItem(w io.Writer, s model.Session, showSource, showNativeTitle b
 		kv("AdoptedFrom:", st.adopted(s.AdoptedFrom))
 	}
 	if strings.TrimSpace(s.OrcaSessionID) != "" {
-		kv("OrcaSessionId:", st.source(s.OrcaSessionID))
+		kv("OrcaSessionId:", st.accent(s.OrcaSessionID))
 		if s.OrcaSegmentCount > 1 || len(s.OrcaSwitches) > 0 {
 			shortOID := model.FormatListSessionID(s.OrcaSessionID, false)
 			var parts []string

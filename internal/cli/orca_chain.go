@@ -181,7 +181,7 @@ func RenderOrcaChains(w io.Writer, chains []OrcaChain, fullSessionID bool) {
 		fmt.Fprintln(w, st.muted(strings.Repeat("=", 80)))
 		fmt.Fprintln(w, st.heading("Orca 逻辑会话全链路汇总"))
 		fmt.Fprintln(w, st.muted(strings.Repeat("-", 80)))
-		writeKV("OrcaSessionId:", st.source(c.OrcaSessionID))
+		writeKV("OrcaSessionId:", st.accent(c.OrcaSessionID))
 		if c.Title != "" {
 			writeKV("Title:", st.bold(c.Title))
 		}
@@ -193,7 +193,7 @@ func RenderOrcaChains(w io.Writer, chains []OrcaChain, fullSessionID bool) {
 			summary += fmt.Sprintf("，%d 次引擎切换", len(c.Switches))
 		}
 		if c.CurrentEngine != "" {
-			writeKV("CurrentEngine:", fmt.Sprintf("%s（%s）", st.source(c.CurrentEngine), summary))
+			writeKV("CurrentEngine:", fmt.Sprintf("%s（%s）", st.accent(c.CurrentEngine), summary))
 		} else {
 			writeKV("Summary:", summary)
 		}

@@ -431,6 +431,24 @@ func TestEntryPositionalShortcutsDynamicWidthAndSemanticColor(t *testing.T) {
 
 	// 3) Semantic styler & non-TTY plain fallback
 	stOn := styler{on: true}
+	for _, wb := range []string{"orca.agy  ", "mira.claude", "t3.codex"} {
+		if !strings.Contains(stOn.source(wb), ansiBrightBlue) {
+			t.Errorf("workbench source %q should use bright blue ANSI code", wb)
+		}
+	}
+	for _, sh := range []string{"sh.claude", "sh.codex "} {
+		if !strings.Contains(stOn.source(sh), ansiCyan) {
+			t.Errorf("shell source %q should use cyan ANSI code", sh)
+		}
+	}
+	for _, app := range []string{"app.workbuddy", "app.agy", "app.kimiwork"} {
+		if !strings.Contains(stOn.source(app), ansiYellow) {
+			t.Errorf("app source %q should use yellow ANSI code", app)
+		}
+	}
+	if !strings.Contains(stOn.accent("6cacc3da-9cea"), ansiCyan) {
+		t.Errorf("accent identifier should use cyan ANSI code")
+	}
 	if !strings.Contains(stOn.status("failed"), ansiRed) {
 		t.Errorf("failed status should use red ANSI code")
 	}

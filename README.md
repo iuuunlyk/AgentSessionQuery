@@ -1,6 +1,6 @@
 # AgentsSessionQuery（asq）
 
-一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.6.0`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
+一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.6.1`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
 支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、桌面客户端 `app.agy`、T3 Code、Orca 与 Mira 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca**、**Mira** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
 
@@ -21,7 +21,7 @@
   - Codex 采用对齐 `tokscale` 的 stateful-delta 算法；Claude 按 `(message.id, requestId)` 去重 MAX 合并；WorkBuddy 完整支持显示积分（`Credits`）与实际积分（`ACredits`）双口径、软删除会话与 `agent-*` 子智能体。
 - **终端与脚本双友好**：
   - 统一 Unicode 终端显示宽度引擎（正确处理中文宽字符、emoji 组合序列与键帽字符），`Title` 与 `WorkspacePath` 按实际内容双向动态弹性收紧并互借余量，屏幕单次 200 条上限保护；
-  - 遵循 `clig.dev` 与 `NO_COLOR` 标准的 ANSI 16 语义配色（列表 `Source`/`Status`、`-s`/`-c` 详情与 Orca 整链时间线分级高亮；管道/重定向或设置 `NO_COLOR` 时自动降级纯文本）；
+  - 遵循 `clig.dev` 与 `NO_COLOR` 标准的 ANSI 16 语义配色（`Source` 按工作台 `orca.*`/`mira.*`/`t3.*` 亮蓝、终端直连 `sh.*` 青色、官方桌面端 `app.*` 琥珀黄三大形态分色，覆盖列表 `Source`/`Status`、`-s`/`-c` 详情与 Orca 整链时间线；管道/重定向或设置 `NO_COLOR` 时自动降级纯文本）；
   - 友好中文参数纠错（缺值、重复、拼写相近候选、取值越界提示）；
   - `-AsJson` 输出稳定紧凑 JSON 合约，无条数上限，适合管道与自动化脚本集成。
 
@@ -146,8 +146,8 @@ if ($userPath -notlike "*$binDir*") {
 4. **重开终端验证生效**：
 
 ```powershell
-Get-Command asq        # CommandType 应为 Application，Version 为 2.6.0.0，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.6.0
+Get-Command asq        # CommandType 应为 Application，Version 为 2.6.1.0，Source 指向 asq.exe
+asq -v                 # 应输出 asq v2.6.1
 ```
 
 ---
