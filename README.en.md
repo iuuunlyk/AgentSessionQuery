@@ -92,9 +92,7 @@ flowchart LR
 
 ---
 
-## Installation & Upgrading from v1.x
-
-### Quick Install
+## Installation
 
 **Option 1: Install via Scoop (Recommended, adds `asq` to `PATH` automatically)**
 
@@ -115,13 +113,6 @@ asq all -g -n 10
 ```
 
 > Note: The initial WinGet manifest for `iuuunlyk.asq` has been submitted to `microsoft/winget-pkgs`. Once merged by Microsoft, `winget install iuuunlyk.asq` will also be available.
-
-### Upgrading from v1.x (PowerShell Script Edition — Breaking Change)
-
-v2 replaces the legacy PowerShell scripts with a single Go binary `asq.exe`:
-
-- `asq.ps1` and `session-profile-aliases.ps1` have been removed (check out tag `v1.7.5` if you still need the PowerShell edition).
-- In PowerShell, **a function takes precedence over an `.exe` with the same name**. If you previously sourced `session-profile-aliases.ps1` in your `$PROFILE`, remove or comment out that line across both PowerShell 7 and Windows PowerShell 5.1 profiles, add `$HOME\bin\asq.exe` to your User `PATH`, open a fresh terminal, and verify `Get-Command asq` points to `Application` (`2.6.1.0`).
 
 ---
 

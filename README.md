@@ -96,9 +96,7 @@ flowchart LR
 
 ---
 
-## 安装与从 v1.x 升级
-
-### 全新安装
+## 安装
 
 **方式一：通过 Scoop 安装（推荐，自动配置 `PATH`）**
 
@@ -110,66 +108,15 @@ scoop install asq
 **方式二：手动下载单文件**
 
 1. 从 [GitHub Releases](https://github.com/iuuunlyk/AgentSessionQuery/releases) 下载 `asq.exe`（或按下方「从源码编译」自行构建）；
-2. 将 `asq.exe` 放入任意已加入 Windows `PATH` 的目录（例如 `C:\Users\<你的用户名>\bin\` 或 `~\scripts\`）；
+2. 将 `asq.exe` 放入任意已加入 Windows `PATH` 的目录（例如 `$HOME\bin\`）；
 3. 新开终端验证：
 
 ```powershell
-asq -v
+asq -v                 # 预期输出: asq v2.6.1
 asq all -g -n 10
 ```
 
 > 注：Microsoft Winget 官方社区包（`iuuunlyk.asq`）已进入首批清单提交流程，待 `microsoft/winget-pkgs` 审核合入后即可使用 `winget install iuuunlyk.asq` 安装。
-
-### 从 v1.x（PowerShell 脚本版）升级（重要：破坏性变更）
-
-v2 架构由 PowerShell 脚本彻底切换为 Go 单二进制 `asq.exe`：
-
-- **已移除旧脚本**：仓库不再提供 `asq.ps1` 与 `session-profile-aliases.ps1`（如需继续使用旧脚本版，可切回 `v1.7.5` 标签）；
-- **不再依赖外部运行时**：无需配置 PowerShell 7 或 Python；
-- **必须清理旧 PowerShell Profile 别名**：在 PowerShell 中，**同名函数的优先级高于 `asq.exe`**。如果你此前按 v1.x 文档在 `$PROFILE` 中点加载了 `session-profile-aliases.ps1`，请按以下 4 步完成切换：
-
-1. **排查当前 `asq` 是否仍被旧函数遮蔽**：
-
-```powershell
-Get-Command asq -All
-```
-
-若输出中 `Function` 类型的 `asq` 排在 `Application` 的 `asq.exe` 之前，说明旧 Profile 仍在生效。
-
-2. **定位并清理 PowerShell 7 与 Windows PowerShell 5.1 的 `$PROFILE`**（检查两套 Profile 后，删除或注释掉加载 `session-profile-aliases.ps1` 的行）：
-
-```powershell
-# 检索两套 PowerShell Profile 中是否含旧脚本加载行
-@(
-    "$HOME\Documents\PowerShell\Microsoft.PowerShell_profile.ps1",
-    "$HOME\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1"
-) | Where-Object { Test-Path $_ } | ForEach-Object {
-    Write-Output "=== $_ ==="
-    Select-String -Path $_ -Pattern 'session-profile-aliases|asq\.ps1'
-}
-
-# 用记事本打开当前终端的 Profile，删除或注释匹配行
-notepad $PROFILE
-```
-
-3. **将 `asq.exe` 复制到固定目录并加入当前用户 `PATH`**（以 `$HOME\bin` 为例）：
-
-```powershell
-$binDir = "$HOME\bin"
-New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-Copy-Item .\asq.exe (Join-Path $binDir 'asq.exe') -Force
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-if ($userPath -notlike "*$binDir*") {
-    [Environment]::SetEnvironmentVariable('Path', "$userPath;$binDir", 'User')
-}
-```
-
-4. **重开终端验证生效**：
-
-```powershell
-Get-Command asq        # CommandType 应为 Application，Version 为 2.6.1.0，Source 指向 asq.exe
-asq -v                 # 应输出 asq v2.6.1
-```
 
 ---
 
