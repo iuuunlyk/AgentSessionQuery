@@ -1,8 +1,18 @@
 # AgentsSessionQuery（asq）
 
+[![Release](https://img.shields.io/github/v/release/iuuunlyk/AgentSessionQuery?style=flat-square)](https://github.com/iuuunlyk/AgentSessionQuery/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/iuuunlyk/AgentSessionQuery/ci.yml?branch=master&style=flat-square&label=CI)](https://github.com/iuuunlyk/AgentSessionQuery/actions/workflows/ci.yml)
+[![Downloads](https://img.shields.io/github/downloads/iuuunlyk/AgentSessionQuery/total?style=flat-square)](https://github.com/iuuunlyk/AgentSessionQuery/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078D4?style=flat-square)](README.en.md#platform-scope)
+[![License](https://img.shields.io/github/license/iuuunlyk/AgentSessionQuery?style=flat-square)](LICENSE)
+
+**简体中文** | [English](README.en.md)
+
 一款面向 Windows 的**单文件、只读、百毫秒级** AI 编程会话统一查询工具（当前版本：`v2.6.1`），使用纯 Go（`CGO_ENABLED=0`）编译为单个 `asq.exe`，无需安装 PowerShell 7 或 Python 运行时。
 
 支持在一个命令内列出、搜索、查看与统计本机 **OpenAI Codex**、**Claude Code**、**WorkBuddy**、**CodeBuddy**、**Antigravity**（独立 CLI、桌面客户端 `app.agy`、T3 Code、Orca 与 Mira 运行态）、**Kimi Code / Kimi Desktop**、**T3 Code**、**Orca**、**Mira** 以及 **Google Gemini CLI** 的历史会话记录、6 桶 Token 消耗与积分明细。
+
+> **English Summary**: `asq` (`AgentsSessionQuery`) is a zero-dependency, strictly read-only single-binary Go CLI for **Windows** (`v2.6.1`). It unifies local session search, cross-engine chain tracing, and 6-bucket token analytics across **Claude Code**, **OpenAI Codex**, **Google Gemini CLI**, **Kimi Code / Desktop**, **Antigravity**, **WorkBuddy**, **CodeBuddy**, **T3 Code**, **Orca**, and **Mira** with sub-second SQLite incremental caching. See [README.en.md](README.en.md) for the full English guide.
 
 ---
 
@@ -274,7 +284,8 @@ AgentSessionQuery/
 ├── build.ps1                 # Windows 一键测试、嵌入 PE 版本资源与静态编译脚本（输出 asq.exe）
 ├── go.mod / go.sum           # Go 模块与依赖锁定
 ├── CHANGELOG.md              # 用户视角版本变更记录
-└── README.md                 # 项目说明与使用文档
+├── README.md                 # 项目说明与使用文档（中文）
+└── README.en.md              # 项目说明与使用文档（English）
 ```
 
 ### 构建、测试与本地隔离调试
