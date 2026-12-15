@@ -75,3 +75,57 @@ jobs:
           } else {
             gh release create $tag .\asq.exe .\asq.exe.sha256 --title "AgentsSessionQuery $tag" --generate-notes
           }
+
+      - name: Update Scoop Bucket (iuuunlyk/scoop-bucket)
+        if: ${{ secrets.CROSS_REPO_PAT != '' }}
+        shell: pwsh
+        env:
+          CROSS_REPO_PAT: ${{ secrets.CROSS_REPO_PAT }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $ver = $tag.TrimStart('v')
+          $shaLine = (Get-Content -LiteralPath .\asq.exe.sha256 -Raw).Trim()
+          $sha256 = (($shaLine -split '\s+')[0]).ToLowerInvariant()
+          if ($sha256 -notmatch '^[a-f0-9]{64}$') {
+            throw "Unexpected SHA256 format in asq.exe.sha256: $shaLine"
+          }
+
+          $bucketDir = Join-Path $env:RUNNER_TEMP 'scoop-bucket'
+          if (Test-Path -LiteralPath $bucketDir) {
+            Remove-Item -LiteralPath $bucketDir -Recurse -Force
+          }
+          git clone "https://x-access-token:$($env:CROSS_REPO_PAT)@github.com/iuuunlyk/scoop-bucket.git" $bucketDir
+          $manifestPath = Join-Path $bucketDir 'bucket\asq.json'
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+          $manifest.version = $ver
+          $manifest.architecture.'64bit'.url = "https://github.com/iuuunlyk/AgentSessionQuery/releases/download/$tag/asq.exe#/asq.exe"
+          $manifest.architecture.'64bit'.hash = $sha256
+          $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding utf8NoBOM
+
+          git -C $bucketDir config user.name 'github-actions[bot]'
+          git -C $bucketDir config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C $bucketDir add bucket/asq.json
+          $changed = (git -C $bucketDir status --porcelain | Out-String).Trim()
+          if (-not [string]::IsNullOrWhiteSpace($changed)) {
+            git -C $bucketDir commit -m "chore(asq): update to $tag"
+            git -C $bucketDir push origin HEAD:main
+          } else {
+            Write-Host "Scoop manifest already matches $tag ($sha256)."
+          }
+
+      - name: Skip Scoop & Winget Automation When Secret Unset
+        if: ${{ secrets.CROSS_REPO_PAT == '' }}
+        shell: pwsh
+        run: |
+          Write-Host "Notice: secrets.CROSS_REPO_PAT is not configured; skipping Scoop bucket update and Winget PR automation."
+
+      - name: Submit WinGet Manifest Update (iuuunlyk.asq)
+        if: ${{ secrets.CROSS_REPO_PAT != '' }}
+        continue-on-error: true
+        uses: vedantmgoyal9/winget-releaser@latest
+        with:
+          identifier: 'iuuunlyk.asq'
+          token: ${{ secrets.CROSS_REPO_PAT }}
+          installers-regex: '^asq\.exe$'
+          release-tag: ${{ github.ref_name }}

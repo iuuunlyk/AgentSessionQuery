@@ -100,6 +100,15 @@ flowchart LR
 
 ### 全新安装
 
+**方式一：通过 Scoop 安装（推荐，自动配置 `PATH`）**
+
+```powershell
+scoop bucket add iuuunlyk https://github.com/iuuunlyk/scoop-bucket
+scoop install asq
+```
+
+**方式二：手动下载单文件**
+
 1. 从 [GitHub Releases](https://github.com/iuuunlyk/AgentSessionQuery/releases) 下载 `asq.exe`（或按下方「从源码编译」自行构建）；
 2. 将 `asq.exe` 放入任意已加入 Windows `PATH` 的目录（例如 `C:\Users\<你的用户名>\bin\` 或 `~\scripts\`）；
 3. 新开终端验证：
@@ -108,6 +117,8 @@ flowchart LR
 asq -v
 asq all -g -n 10
 ```
+
+> 注：Microsoft Winget 官方社区包（`iuuunlyk.asq`）已进入首批清单提交流程，待 `microsoft/winget-pkgs` 审核合入后即可使用 `winget install iuuunlyk.asq` 安装。
 
 ### 从 v1.x（PowerShell 脚本版）升级（重要：破坏性变更）
 

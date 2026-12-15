@@ -96,6 +96,15 @@ flowchart LR
 
 ### Quick Install
 
+**Option 1: Install via Scoop (Recommended, adds `asq` to `PATH` automatically)**
+
+```powershell
+scoop bucket add iuuunlyk https://github.com/iuuunlyk/scoop-bucket
+scoop install asq
+```
+
+**Option 2: Manual Single-Binary Download**
+
 1. Download `asq.exe` (and optionally verify `asq.exe.sha256`) from [GitHub Releases](https://github.com/iuuunlyk/AgentSessionQuery/releases), or build from source (`go build ./cmd/asq`).
 2. Place `asq.exe` into a directory on your Windows `PATH` (for example `$HOME\bin`).
 3. Verify in a new terminal:
@@ -104,6 +113,8 @@ flowchart LR
 asq -v                 # Expected: asq v2.6.1
 asq all -g -n 10
 ```
+
+> Note: The initial WinGet manifest for `iuuunlyk.asq` has been submitted to `microsoft/winget-pkgs`. Once merged by Microsoft, `winget install iuuunlyk.asq` will also be available.
 
 ### Upgrading from v1.x (PowerShell Script Edition — Breaking Change)
 
