@@ -4,15 +4,17 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/kettumeta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
 )
 
-// HostedMeta holds resolved host attribution (T3 Code, Orca, or Mira) for a session.
+// HostedMeta holds resolved host attribution (T3 Code, Orca, Mira, or Kettu) for a session.
 type HostedMeta struct {
 	Matched          bool
+	HostName         string
 	Source           string
 	Title            string
 	FallbackTitle    string
@@ -25,6 +27,9 @@ type HostedMeta struct {
 	OrcaRewound      bool
 	OrcaSegmentCount int
 	OrcaSwitches     []model.OrcaSwitchEvent
+	KettuSessionID   string
+	KettuTitle       string
+	KettuActive      bool
 }
 
 type hostCandidate struct {
@@ -38,12 +43,15 @@ type hostCandidate struct {
 	adopted       bool
 	priority      int
 
-	orcaSessionID    string
-	orcaTitle        string
-	orcaActive       bool
-	orcaRewound      bool
-	orcaSegmentCount int
-	orcaSwitches     []model.OrcaSwitchEvent
+	orcaSessionID      string
+	orcaTitle          string
+	orcaActive         bool
+	orcaRewound        bool
+	orcaSegmentCount   int
+	orcaSwitches       []model.OrcaSwitchEvent
+	kettuSessionID     string
+	kettuTitle         string
+	kettuSegmentActive bool
 }
 
 func gatherHostCandidates(
@@ -52,9 +60,11 @@ func gatherHostCandidates(
 	orcaSrc string,
 	t3Src string,
 	miraSrc string,
+	kettuSrc string,
 	t3Idx *t3meta.Index,
 	orcaIdx *orcameta.Index,
 	miraIdx *mirameta.Index,
+	kettuIdx *kettumeta.Index,
 ) []hostCandidate {
 	var cands []hostCandidate
 	if orcaIdx != nil && orcaSrc != "" {
@@ -101,6 +111,23 @@ func gatherHostCandidates(
 			})
 		}
 	}
+	if kettuIdx != nil && kettuSrc != "" {
+		if info, ok := kettuIdx.Lookup(provider, id); ok {
+			cands = append(cands, hostCandidate{
+				hostName:           "kettu",
+				source:             kettuSrc,
+				title:              info.Title,
+				workdir:            info.Workdir,
+				status:             info.Status,
+				updatedAtMS:        info.UpdatedAtMS,
+				adopted:            info.Adopted,
+				priority:           4,
+				kettuSessionID:     info.KettuSessionID,
+				kettuTitle:         info.Title,
+				kettuSegmentActive: info.IsCurrentSegment,
+			})
+		}
+	}
 	return cands
 }
 
@@ -121,10 +148,10 @@ func pickWinningHost(cands []hostCandidate) hostCandidate {
 	return sorted[0]
 }
 
-// ResolveHostedMeta resolves whether a session (or its subagent parent) belongs to Orca, Mira, or T3 Code.
+// ResolveHostedMeta resolves whether a session (or its subagent parent) belongs to Orca, Mira, Kettu, or T3 Code.
 // When multiple hosts have records for the same native session ID, the actively running or most recently
-// updated host wins, prior host hops are preserved in AdoptedFrom, and Orca logical-session linkage is
-// always retained so cross-engine chain queries never drop segments that were also continued in Mira.
+// updated host wins, prior host hops are preserved in AdoptedFrom, and Orca/Kettu logical-session linkage is
+// always retained so cross-engine chain queries never drop segments that were also continued in another host.
 func ResolveHostedMeta(
 	provider string,
 	sessionID string,
@@ -137,13 +164,15 @@ func ResolveHostedMeta(
 	t3Idx *t3meta.Index,
 	orcaIdx *orcameta.Index,
 	miraIdx *mirameta.Index,
+	kettuSrc string,
+	kettuIdx *kettumeta.Index,
 ) HostedMeta {
-	cands := gatherHostCandidates(provider, sessionID, orcaSrc, t3Src, miraSrc, t3Idx, orcaIdx, miraIdx)
+	cands := gatherHostCandidates(provider, sessionID, orcaSrc, t3Src, miraSrc, kettuSrc, t3Idx, orcaIdx, miraIdx, kettuIdx)
 	if len(cands) == 0 && isSubagent && parentID != "" {
-		cands = gatherHostCandidates(provider, parentID, orcaSrc, t3Src, miraSrc, t3Idx, orcaIdx, miraIdx)
+		cands = gatherHostCandidates(provider, parentID, orcaSrc, t3Src, miraSrc, kettuSrc, t3Idx, orcaIdx, miraIdx, kettuIdx)
 		if len(cands) > 0 {
 			winner := pickWinningHost(cands)
-			return HostedMeta{Matched: true, Source: winner.source}
+			return HostedMeta{Matched: true, HostName: winner.hostName, Source: winner.source}
 		}
 		return HostedMeta{Source: nativeSrc}
 	}
@@ -153,11 +182,12 @@ func ResolveHostedMeta(
 
 	winner := pickWinningHost(cands)
 	out := HostedMeta{
-		Matched: true,
-		Source:  winner.source,
+		Matched:  true,
+		HostName: winner.hostName,
+		Source:   winner.source,
 	}
 
-	// Preserve Orca logical-session linkage on main sessions even if another host (e.g., Mira) won primary attribution.
+	// Preserve Orca logical-session linkage on main sessions even if another host (e.g., Mira or Kettu) won primary attribution.
 	if !isSubagent {
 		for _, c := range cands {
 			if c.hostName == "orca" && c.orcaSessionID != "" {
@@ -167,6 +197,14 @@ func ResolveHostedMeta(
 				out.OrcaRewound = c.orcaRewound
 				out.OrcaSegmentCount = c.orcaSegmentCount
 				out.OrcaSwitches = c.orcaSwitches
+				break
+			}
+		}
+		for _, c := range cands {
+			if c.hostName == "kettu" && c.kettuSessionID != "" {
+				out.KettuSessionID = c.kettuSessionID
+				out.KettuTitle = c.kettuTitle
+				out.KettuActive = c.kettuSegmentActive
 				break
 			}
 		}

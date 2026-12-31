@@ -4,6 +4,23 @@
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-31
+
+### Added（新增）
+
+- 支持查询 Kettu 工作台托管的会话，并接入多宿主来源归属与界面标识（`asq kettu` / `-host kettu` 入口、`kettu.<内核>` 亮蓝标识），仅归属在 Kettu 实际新建、续聊或正在运行的会话，导入旧历史不重复计 Token。
+- 支持按 `KettuSessionId` 在详情、`-AsJson` 与 `-q` 检索中追溯 Kettu 关联，执行 `-s <kettu_session_id>` 可汇总查看其下原生分段时间线与合计 Token。
+
+### Changed（变更）
+
+- 列表编号列头按显示模式区分：默认缩写模式显示为 `ShortId`，传入 `-FullSessionId` 后显示为 `FullSessionId`，编号取值规则保持不变。
+
+### Fixed（修复）
+
+- Kimi 会话最后活跃时间被外部宿主挂载等后台日志事件刷新为最新时间的问题；现调整为仅按真实对话与工具活动更新最后活跃时间。
+- Kimi 会话原生标题显示为以 `"The saved chat history below provides context..."` 开头的跨引擎交接说明文本的问题；现自动跳过该类交接前缀，回退到真实用户提问或最近一条输入。
+- `-s` 按会话编号查询时 `-MainOnly`（`--main-only`）开关被忽略、仍返回子智能体记录的问题。
+
 ## [2.6.1] - 2026-12-15
 
 ### Changed（变更）

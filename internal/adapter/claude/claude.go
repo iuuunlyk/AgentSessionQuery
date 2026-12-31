@@ -11,6 +11,7 @@ import (
 
 	"github.com/iuuunlyk/AgentSessionQuery/configs"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/kettumeta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
@@ -323,6 +324,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 	t3Idx := t3meta.Load(opts.RootPath == "", rootPath)
 	orcaIdx := orcameta.Load(opts.RootPath == "", rootPath)
 	miraIdx := mirameta.Load(opts.RootPath == "", rootPath)
+	kettuIdx := kettumeta.Load(opts.RootPath == "", rootPath)
 
 	var existingCache map[string]index.CachedEntry
 	if opts.Cache != nil && !opts.NoCache {
@@ -427,6 +429,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			"claude", baseName, parentID, isAgent,
 			model.SourceClaude, model.SourceT3Claude, model.SourceOrcaClaude, model.SourceMiraClaude,
 			t3Idx, orcaIdx, miraIdx,
+			model.SourceKettuClaude, kettuIdx,
 		)
 		src := hm.Source
 		status := ""
@@ -438,7 +441,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				title = hm.FallbackTitle
 				hasTitle = true
 			}
-			if wsPath == "" && hm.Workdir != "" {
+			if hm.Workdir != "" && (hm.HostName == model.HostKettu || wsPath == "") {
 				wsPath = model.NormalizeWindowsPath(hm.Workdir)
 			}
 			if hm.Status != "" {
@@ -448,23 +451,23 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 
 		canonicalMod := a.canonicalModel(parsed.RawModel)
 		records = append(records, model.Session{
-			Source:          src,
-			SessionID:       baseName,
-			IsSubagent:      isAgent,
-			ParentSessionID: parentID,
-			Title:           title,
-			NativeTitle:     nativeTitle,
-			HasTitle:        hasTitle,
-			WorkspacePath:   wsPath,
-			RoutingName:     routingName,
-			GitBranch:       parsed.GitBranch,
-			HasGitBranch:    parsed.HasGitBranch,
-			Mode:            parsed.Mode,
-			HasMode:         parsed.HasMode,
-			LastActivity:    lastActivity,
-			MessageCount:    parsed.MessageCount,
-			Model:           canonicalMod,
-			HasModel:        canonicalMod != "",
+			Source:           src,
+			SessionID:        baseName,
+			IsSubagent:       isAgent,
+			ParentSessionID:  parentID,
+			Title:            title,
+			NativeTitle:      nativeTitle,
+			HasTitle:         hasTitle,
+			WorkspacePath:    wsPath,
+			RoutingName:      routingName,
+			GitBranch:        parsed.GitBranch,
+			HasGitBranch:     parsed.HasGitBranch,
+			Mode:             parsed.Mode,
+			HasMode:          parsed.HasMode,
+			LastActivity:     lastActivity,
+			MessageCount:     parsed.MessageCount,
+			Model:            canonicalMod,
+			HasModel:         canonicalMod != "",
 			Status:           status,
 			AdoptedFrom:      hm.AdoptedFrom,
 			OrcaSessionID:    hm.OrcaSessionID,
@@ -473,12 +476,15 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			OrcaRewound:      hm.OrcaRewound,
 			OrcaSegmentCount: hm.OrcaSegmentCount,
 			OrcaSwitches:     hm.OrcaSwitches,
+			KettuSessionID:   hm.KettuSessionID,
+			KettuTitle:       hm.KettuTitle,
+			KettuActive:      hm.KettuActive,
 			Tokens:           parsed.Tokens,
-			TokenSource:     "transcript",
-			Requests:        parsed.Requests,
-			Turns:           parsed.Turns,
-			TranscriptPath:  normPath,
-			ResumeCommand:   resumeCmd,
+			TokenSource:      "transcript",
+			Requests:         parsed.Requests,
+			Turns:            parsed.Turns,
+			TranscriptPath:   normPath,
+			ResumeCommand:    resumeCmd,
 		})
 		return nil
 	})

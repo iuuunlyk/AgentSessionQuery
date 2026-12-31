@@ -72,16 +72,16 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 	}
 
 	var targetAdapters []adapter.Adapter
-	if allowedSources[model.SourceCodex] || allowedSources[model.SourceT3Codex] || allowedSources[model.SourceOrcaCodex] || allowedSources[model.SourceMiraCodex] {
+	if allowedSources[model.SourceCodex] || allowedSources[model.SourceT3Codex] || allowedSources[model.SourceOrcaCodex] || allowedSources[model.SourceMiraCodex] || allowedSources[model.SourceKettuCodex] {
 		targetAdapters = append(targetAdapters, codex.New())
 	}
-	if allowedSources[model.SourceClaude] || allowedSources[model.SourceT3Claude] || allowedSources[model.SourceOrcaClaude] || allowedSources[model.SourceMiraClaude] {
+	if allowedSources[model.SourceClaude] || allowedSources[model.SourceT3Claude] || allowedSources[model.SourceOrcaClaude] || allowedSources[model.SourceMiraClaude] || allowedSources[model.SourceKettuClaude] {
 		targetAdapters = append(targetAdapters, claude.New())
 	}
 	if allowedSources[model.SourceWorkBuddy] {
 		targetAdapters = append(targetAdapters, workbuddy.New())
 	}
-	if allowedSources[model.SourceCodeBuddy] || allowedSources[model.SourceT3CB] || allowedSources[model.SourceOrcaCB] {
+	if allowedSources[model.SourceCodeBuddy] || allowedSources[model.SourceT3CB] || allowedSources[model.SourceOrcaCB] || allowedSources[model.SourceKettuCB] {
 		targetAdapters = append(targetAdapters, codebuddy.New())
 	}
 	{
@@ -90,23 +90,24 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		wantT3 := allowedSources[model.SourceT3Agy]
 		wantOrca := allowedSources[model.SourceOrcaAgy]
 		wantMira := allowedSources[model.SourceMiraAgy]
+		wantKettu := allowedSources[model.SourceKettuAgy]
 		switch {
-		case wantNat && !wantDesktop && !wantT3 && !wantOrca && !wantMira:
+		case wantNat && !wantDesktop && !wantT3 && !wantOrca && !wantMira && !wantKettu:
 			targetAdapters = append(targetAdapters, agy.NewNativeOnly())
-		case !wantNat && wantDesktop && !wantT3 && !wantOrca && !wantMira:
+		case !wantNat && wantDesktop && !wantT3 && !wantOrca && !wantMira && !wantKettu:
 			targetAdapters = append(targetAdapters, agy.NewDesktopOnly())
-		case !wantNat && !wantDesktop && wantT3 && !wantOrca && !wantMira:
+		case !wantNat && !wantDesktop && wantT3 && !wantOrca && !wantMira && !wantKettu:
 			targetAdapters = append(targetAdapters, agy.NewT3Only())
-		case !wantNat && !wantDesktop && !wantT3 && wantOrca && !wantMira && strings.TrimSpace(opts.SessionID) == "":
+		case !wantNat && !wantDesktop && !wantT3 && wantOrca && !wantMira && !wantKettu && strings.TrimSpace(opts.SessionID) == "":
 			targetAdapters = append(targetAdapters, agy.NewOrcaOnly())
-		case !wantNat && !wantDesktop && !wantT3 && !wantOrca && wantMira:
+		case !wantNat && !wantDesktop && !wantT3 && !wantOrca && wantMira && !wantKettu:
 			targetAdapters = append(targetAdapters, agy.NewMiraOnly())
-		case wantNat || wantDesktop || wantT3 || wantOrca || wantMira:
+		case wantNat || wantDesktop || wantT3 || wantOrca || wantMira || wantKettu:
 			targetAdapters = append(targetAdapters, agy.New())
 		}
 	}
 	{
-		wantCLI := allowedSources[model.SourceKimi] || allowedSources[model.SourceT3Kimi] || allowedSources[model.SourceOrcaKimi] || allowedSources[model.SourceMiraKimi]
+		wantCLI := allowedSources[model.SourceKimi] || allowedSources[model.SourceT3Kimi] || allowedSources[model.SourceOrcaKimi] || allowedSources[model.SourceMiraKimi] || allowedSources[model.SourceKettuKimi]
 		wantDesktop := allowedSources[model.SourceKimiDesktop]
 		switch {
 		case wantCLI && !wantDesktop:
@@ -173,7 +174,9 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		for _, s := range r.res.Sessions {
 			if sourceFilter != nil && !sourceFilter(s.Source) {
 				if !(strings.TrimSpace(opts.SessionID) != "" && hostSet[model.HostOrca] && s.OrcaSessionID != "") {
-					continue
+					if !(strings.TrimSpace(opts.SessionID) != "" && hostSet[model.HostKettu] && s.KettuSessionID != "") {
+						continue
+					}
 				}
 			}
 			s.Engine = model.SessionEngine(s)
@@ -249,6 +252,17 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 	// Single-session detail view (-s): supports underlying SessionId AND OrcaSessionId logical chain lookup!
 	if strings.TrimSpace(opts.SessionID) != "" {
 		if len(qres.Sessions) == 0 {
+			if kchains := BuildKettuChains(allSessions, opts.SessionID); len(kchains) > 0 {
+				if opts.AsJson {
+					if err := RenderKettuChainsJSON(stdout, kchains); err != nil {
+						fmt.Fprintln(stderr, err.Error())
+						return 1
+					}
+					return 0
+				}
+				RenderKettuChains(stdout, kchains, opts.FullSessionID)
+				return 0
+			}
 			chains := BuildOrcaChains(allSessions, opts.SessionID)
 			if len(chains) > 0 {
 				if opts.AsJson {
@@ -275,7 +289,7 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 			}
 			return 0
 		}
-		showSrc := opts.Source == model.SourceAll || opts.Source == model.SourceSh || opts.Source == model.SourceApp || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira
+		showSrc := opts.Source == model.SourceAll || opts.Source == model.SourceSh || opts.Source == model.SourceApp || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira || opts.Source == model.SourceKettu
 		for _, s := range qres.Sessions {
 			writeDetailItem(stdout, s, showSrc, opts.NativeTitle)
 		}
@@ -349,7 +363,7 @@ func Run(rawArgs []string, stdout, stderr io.Writer) int {
 		if hasAnyQuery {
 			fmt.Fprintf(stdout, "检索范围: %s\n", searchScope)
 		}
-		showSrc := opts.Source == model.SourceAll || opts.Source == model.SourceSh || opts.Source == model.SourceApp || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira
+		showSrc := opts.Source == model.SourceAll || opts.Source == model.SourceSh || opts.Source == model.SourceApp || opts.Source == model.SourceT3 || opts.Source == model.SourceOrca || opts.Source == model.SourceMira || opts.Source == model.SourceKettu
 		for _, s := range qres.Sessions {
 			writeDetailItem(stdout, s, showSrc, opts.NativeTitle)
 		}

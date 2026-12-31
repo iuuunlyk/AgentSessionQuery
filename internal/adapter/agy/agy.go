@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/kettumeta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
@@ -498,15 +499,32 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 					sess.OrcaSegmentCount = prev.OrcaSegmentCount
 					sess.OrcaSwitches = prev.OrcaSwitches
 				}
+				if sess.KettuSessionID == "" && prev.KettuSessionID != "" {
+					sess.KettuSessionID = prev.KettuSessionID
+					sess.KettuTitle = prev.KettuTitle
+					sess.KettuActive = prev.KettuActive
+				}
 				allSessions[idx] = sess
-			} else if prev.OrcaSessionID == "" && sess.OrcaSessionID != "" {
-				prev.OrcaSessionID = sess.OrcaSessionID
-				prev.OrcaTitle = sess.OrcaTitle
-				prev.OrcaActive = sess.OrcaActive
-				prev.OrcaRewound = sess.OrcaRewound
-				prev.OrcaSegmentCount = sess.OrcaSegmentCount
-				prev.OrcaSwitches = sess.OrcaSwitches
-				allSessions[idx] = prev
+			} else {
+				changed := false
+				if prev.OrcaSessionID == "" && sess.OrcaSessionID != "" {
+					prev.OrcaSessionID = sess.OrcaSessionID
+					prev.OrcaTitle = sess.OrcaTitle
+					prev.OrcaActive = sess.OrcaActive
+					prev.OrcaRewound = sess.OrcaRewound
+					prev.OrcaSegmentCount = sess.OrcaSegmentCount
+					prev.OrcaSwitches = sess.OrcaSwitches
+					changed = true
+				}
+				if prev.KettuSessionID == "" && sess.KettuSessionID != "" {
+					prev.KettuSessionID = sess.KettuSessionID
+					prev.KettuTitle = sess.KettuTitle
+					prev.KettuActive = sess.KettuActive
+					changed = true
+				}
+				if changed {
+					allSessions[idx] = prev
+				}
 			}
 			return
 		}
@@ -514,6 +532,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		allSessions = append(allSessions, sess)
 	}
 
+	kettuIdx := kettumeta.Load(opts.RootPath == "", opts.RootPath)
 	for _, root := range roots {
 		rootKey := strings.ToLower(root.rootDir)
 		var existingCache map[string]index.CachedEntry
@@ -656,16 +675,19 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			var orcaActive, orcaRewound bool
 			var orcaSegCount int
 			var orcaSwitches []model.OrcaSwitchEvent
+			var kettuSID, kettuTitle string
+			var kettuActive bool
 
 			if src == model.SourceT3Agy && t3Idx != nil {
 				if tTitle := t3Idx.LookupTitle("antigravity", s.conversationID); tTitle != "" {
 					title = tTitle
 				}
-			} else if (src == model.SourceAntigravity || src == model.SourceOrcaAgy) && (orcaIdx != nil || miraIdx != nil) {
+			} else if (src == model.SourceAntigravity || src == model.SourceOrcaAgy) && (orcaIdx != nil || miraIdx != nil || kettuIdx != nil) {
 				hm := adapter.ResolveHostedMeta(
 					"antigravity", s.conversationID, s.parentID, s.parentID != "",
 					src, model.SourceT3Agy, model.SourceOrcaAgy, model.SourceMiraAgy,
 					nil, orcaIdx, miraIdx,
+					model.SourceKettuAgy, kettuIdx,
 				)
 				if hm.Matched {
 					src = hm.Source
@@ -676,11 +698,14 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 					orcaRewound = hm.OrcaRewound
 					orcaSegCount = hm.OrcaSegmentCount
 					orcaSwitches = hm.OrcaSwitches
+					kettuSID = hm.KettuSessionID
+					kettuTitle = hm.KettuTitle
+					kettuActive = hm.KettuActive
 					if hm.Title != "" {
 						title = hm.Title
 					}
 					fallbackTitle = hm.FallbackTitle
-					if wsPath == "" && hm.Workdir != "" {
+					if hm.Workdir != "" && (hm.HostName == model.HostKettu || wsPath == "") {
 						wsPath = model.NormalizeWindowsPath(hm.Workdir)
 					}
 					if hm.Status == "running" || (status == "" && hm.Status != "") {
@@ -728,17 +753,17 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			}
 
 			upsertSession(model.Session{
-				Source:          src,
-				SessionID:       s.conversationID,
-				IsSubagent:      s.parentID != "",
-				ParentSessionID: s.parentID,
-				Title:           title,
-				NativeTitle:     nativeTitle,
-				HasTitle:        true,
-				WorkspacePath:   wsPath,
-				LastActivity:    lastAct,
-				Model:           modelName,
-				HasModel:        modelName != "",
+				Source:           src,
+				SessionID:        s.conversationID,
+				IsSubagent:       s.parentID != "",
+				ParentSessionID:  s.parentID,
+				Title:            title,
+				NativeTitle:      nativeTitle,
+				HasTitle:         true,
+				WorkspacePath:    wsPath,
+				LastActivity:     lastAct,
+				Model:            modelName,
+				HasModel:         modelName != "",
 				Status:           status,
 				AdoptedFrom:      adoptedFrom,
 				OrcaSessionID:    orcaSID,
@@ -747,11 +772,14 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				OrcaRewound:      orcaRewound,
 				OrcaSegmentCount: orcaSegCount,
 				OrcaSwitches:     orcaSwitches,
+				KettuSessionID:   kettuSID,
+				KettuTitle:       kettuTitle,
+				KettuActive:      kettuActive,
 				Tokens:           tokens,
-				TokenSource:     "transcript",
-				Requests:        reqs,
-				Turns:           turns,
-				TranscriptPath:  normTrPath,
+				TokenSource:      "transcript",
+				Requests:         reqs,
+				Turns:            turns,
+				TranscriptPath:   normTrPath,
 			})
 		}
 
@@ -775,13 +803,16 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			var orcaActive, orcaRewound bool
 			var orcaSegCount int
 			var orcaSwitches []model.OrcaSwitchEvent
+			var kettuSID, kettuTitle string
+			var kettuActive bool
 			if src == model.SourceT3Agy && t3Idx != nil {
 				title = t3Idx.LookupTitle("antigravity", cid)
-			} else if (src == model.SourceAntigravity || src == model.SourceOrcaAgy) && (orcaIdx != nil || miraIdx != nil) {
+			} else if (src == model.SourceAntigravity || src == model.SourceOrcaAgy) && (orcaIdx != nil || miraIdx != nil || kettuIdx != nil) {
 				hm := adapter.ResolveHostedMeta(
 					"antigravity", cid, "", false,
 					src, model.SourceT3Agy, model.SourceOrcaAgy, model.SourceMiraAgy,
 					nil, orcaIdx, miraIdx,
+					model.SourceKettuAgy, kettuIdx,
 				)
 				if hm.Matched {
 					src = hm.Source
@@ -792,6 +823,9 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 					orcaRewound = hm.OrcaRewound
 					orcaSegCount = hm.OrcaSegmentCount
 					orcaSwitches = hm.OrcaSwitches
+					kettuSID = hm.KettuSessionID
+					kettuTitle = hm.KettuTitle
+					kettuActive = hm.KettuActive
 					title = hm.Title
 					fallbackTitle = hm.FallbackTitle
 					if hm.Workdir != "" {
@@ -817,15 +851,15 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				lastAct = time.UnixMilli(tr.LastActivityMS).Local()
 			}
 			upsertSession(model.Session{
-				Source:         src,
-				SessionID:      cid,
-				Title:          title,
-				NativeTitle:    nativeTitle,
-				HasTitle:       true,
-				WorkspacePath:  wsPath,
-				LastActivity:   lastAct,
-				Model:          tr.Model,
-				HasModel:       tr.Model != "",
+				Source:           src,
+				SessionID:        cid,
+				Title:            title,
+				NativeTitle:      nativeTitle,
+				HasTitle:         true,
+				WorkspacePath:    wsPath,
+				LastActivity:     lastAct,
+				Model:            tr.Model,
+				HasModel:         tr.Model != "",
 				Status:           status,
 				AdoptedFrom:      adoptedFrom,
 				OrcaSessionID:    orcaSID,
@@ -834,11 +868,14 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				OrcaRewound:      orcaRewound,
 				OrcaSegmentCount: orcaSegCount,
 				OrcaSwitches:     orcaSwitches,
+				KettuSessionID:   kettuSID,
+				KettuTitle:       kettuTitle,
+				KettuActive:      kettuActive,
 				Tokens:           tr.Tokens,
-				TokenSource:    "transcript",
-				Requests:       tr.Requests,
-				Turns:          tr.Turns,
-				TranscriptPath: normTrPath,
+				TokenSource:      "transcript",
+				Requests:         tr.Requests,
+				Turns:            tr.Turns,
+				TranscriptPath:   normTrPath,
 			})
 		}
 

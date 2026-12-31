@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/kettumeta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/index"
@@ -604,6 +605,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 	// Load T3 Code & Orca metadata dynamically (isolated when -RootPath is set)
 	t3Idx := t3meta.Load(opts.RootPath == "", rootPath)
 	orcaIdx := orcameta.Load(opts.RootPath == "", rootPath)
+	kettuIdx := kettumeta.Load(opts.RootPath == "", rootPath)
 
 	var existingCache map[string]index.CachedEntry
 	if opts.Cache != nil && !opts.NoCache {
@@ -675,6 +677,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		if wsPath == "" {
 			wsPath = readProjectStorageRoot(parentDir)
 		}
+		nativeWS := wsPath
 
 		sid := parsed.SessionID
 		if sid == "" {
@@ -690,6 +693,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			"codebuddy", sid, parentID, isSubagent,
 			model.SourceCodeBuddy, model.SourceT3CB, model.SourceOrcaCB, "",
 			t3Idx, orcaIdx, nil,
+			model.SourceKettuCB, kettuIdx,
 		)
 		src := hm.Source
 		status := parsed.Status
@@ -698,6 +702,9 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 				title = hm.Title
 				hasTitle = true
 			}
+			if hm.Workdir != "" && (hm.HostName == model.HostKettu || wsPath == "") {
+				wsPath = model.NormalizeWindowsPath(hm.Workdir)
+			}
 			if hm.Status == "running" || (status == "" && hm.Status != "") {
 				status = hm.Status
 			}
@@ -705,7 +712,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 
 		var resumeCmd string
 		if !isSubagent {
-			resumeCmd = buildResumeCommand(sid, wsPath)
+			resumeCmd = buildResumeCommand(sid, nativeWS)
 		}
 
 		var lastActivity time.Time
@@ -722,17 +729,17 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		}
 
 		records = append(records, model.Session{
-			Source:          src,
-			SessionID:       sid,
-			IsSubagent:      isSubagent,
-			ParentSessionID: parentID,
-			Title:           title,
-			NativeTitle:     nativeTitle,
-			HasTitle:        hasTitle,
-			WorkspacePath:   wsPath,
-			LastActivity:    lastActivity,
-			Model:           parsed.Model,
-			HasModel:        parsed.Model != "",
+			Source:           src,
+			SessionID:        sid,
+			IsSubagent:       isSubagent,
+			ParentSessionID:  parentID,
+			Title:            title,
+			NativeTitle:      nativeTitle,
+			HasTitle:         hasTitle,
+			WorkspacePath:    wsPath,
+			LastActivity:     lastActivity,
+			Model:            parsed.Model,
+			HasModel:         parsed.Model != "",
 			Status:           status,
 			AdoptedFrom:      hm.AdoptedFrom,
 			OrcaSessionID:    hm.OrcaSessionID,
@@ -741,14 +748,17 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			OrcaRewound:      hm.OrcaRewound,
 			OrcaSegmentCount: hm.OrcaSegmentCount,
 			OrcaSwitches:     hm.OrcaSwitches,
+			KettuSessionID:   hm.KettuSessionID,
+			KettuTitle:       hm.KettuTitle,
+			KettuActive:      hm.KettuActive,
 			Tokens:           parsed.Tokens,
-			TokenSource:     "transcript",
-			Credits:         creditsPtr,
-			ActualCredits:   actualCreditsPtr,
-			Requests:        parsed.Requests,
-			Turns:           parsed.Turns,
-			TranscriptPath:  normPath,
-			ResumeCommand:   resumeCmd,
+			TokenSource:      "transcript",
+			Credits:          creditsPtr,
+			ActualCredits:    actualCreditsPtr,
+			Requests:         parsed.Requests,
+			Turns:            parsed.Turns,
+			TranscriptPath:   normPath,
+			ResumeCommand:    resumeCmd,
 		})
 		return nil
 	})

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/kettumeta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
@@ -368,6 +369,21 @@ func cleanKimiPromptText(raw string) string {
 	return cleanSingleLine(trimmed)
 }
 
+func isKimiActivityEventType(t string) bool {
+	switch t {
+	case "turn.prompt", "context.append_message", "context.append_loop_event",
+		"usage.record", "token_counting.measured", "token_counting.turn_recorded",
+		"turn.ended", "prompt.completed":
+		return true
+	default:
+		return false
+	}
+}
+
+func isKimiCarryContextText(s string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(s)), "the saved chat history below provides context")
+}
+
 func normalizeKimiStatus(raw string) string {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	switch s {
@@ -404,7 +420,7 @@ func parseWireFile(path string) cachedKimiWire {
 		if err := json.Unmarshal(line, &ev); err != nil {
 			return
 		}
-		if ev.Time > res.LastTimeMS {
+		if ev.Time > res.LastTimeMS && isKimiActivityEventType(ev.Type) {
 			res.LastTimeMS = ev.Time
 		}
 
@@ -430,7 +446,7 @@ func parseWireFile(path string) cachedKimiWire {
 						}
 					}
 				}
-				if cleaned := cleanKimiPromptText(txt); cleaned != "" {
+				if cleaned := cleanKimiPromptText(txt); cleaned != "" && !isKimiCarryContextText(cleaned) {
 					res.FirstPrompt = cleaned
 				}
 			}
@@ -515,7 +531,7 @@ func buildSubagentSessionID(parentID, subDirName string) string {
 	return "agent-" + subTag + "-" + parentHex
 }
 
-func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.Index, orcaIdx *orcameta.Index, miraIdx *mirameta.Index) ([]model.Session, int, int) {
+func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.Index, orcaIdx *orcameta.Index, miraIdx *mirameta.Index, kettuIdx *kettumeta.Index) ([]model.Session, int, int) {
 	sessionsRoot := filepath.Join(root.kimiHome, "sessions")
 	if !isDir(sessionsRoot) {
 		if opts.RootPath == "" {
@@ -651,8 +667,14 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 			}
 		} else {
 			title = cleanKimiPromptText(st.Title)
+			if isKimiCarryContextText(title) {
+				title = ""
+			}
 			if title == "" {
 				title = wire.FirstPrompt
+			}
+			if title == "" || isKimiCarryContextText(title) {
+				title = cleanKimiPromptText(st.LastPrompt)
 			}
 		}
 
@@ -693,18 +715,20 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 		}
 
 		var src, adoptedFrom, resumeCmd string
-		var orcaSID, orcaTitle string
-		var orcaActive, orcaRewound bool
+		var orcaSID, orcaTitle, kettuSID, kettuTitle string
+		var orcaActive, orcaRewound, kettuActive bool
 		var orcaSegCount int
 		var orcaSwitches []model.OrcaSwitchEvent
 		if root.isDesktop {
 			src = model.SourceKimiDesktop
 			resumeCmd = ""
 		} else {
+			nativeWS := wsPath
 			hm := adapter.ResolveHostedMeta(
 				"kimi", sid, "", false,
 				model.SourceKimi, model.SourceT3Kimi, model.SourceOrcaKimi, model.SourceMiraKimi,
 				t3Idx, orcaIdx, miraIdx,
+				model.SourceKettuKimi, kettuIdx,
 			)
 			src = hm.Source
 			adoptedFrom = hm.AdoptedFrom
@@ -714,6 +738,9 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 			orcaRewound = hm.OrcaRewound
 			orcaSegCount = hm.OrcaSegmentCount
 			orcaSwitches = hm.OrcaSwitches
+			kettuSID = hm.KettuSessionID
+			kettuTitle = hm.KettuTitle
+			kettuActive = hm.KettuActive
 			if hm.Title != "" {
 				title = hm.Title
 				hasTitle = true
@@ -721,13 +748,13 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 				title = hm.FallbackTitle
 				hasTitle = true
 			}
-			if wsPath == "" && hm.Workdir != "" {
+			if hm.Workdir != "" && (hm.HostName == model.HostKettu || wsPath == "") {
 				wsPath = model.NormalizeWindowsPath(hm.Workdir)
 			}
 			if hm.Status == "running" || (status == "" && hm.Status != "") {
 				status = hm.Status
 			}
-			resumeCmd = buildResumeCommand(sid, wsPath)
+			resumeCmd = buildResumeCommand(sid, nativeWS)
 		}
 
 		records = append(records, model.Session{
@@ -748,12 +775,15 @@ func collectRoot(root kimiRootSpec, opts adapter.CollectOptions, t3Idx *t3meta.I
 			OrcaRewound:      orcaRewound,
 			OrcaSegmentCount: orcaSegCount,
 			OrcaSwitches:     orcaSwitches,
+			KettuSessionID:   kettuSID,
+			KettuTitle:       kettuTitle,
+			KettuActive:      kettuActive,
 			Tokens:           wire.Tokens,
-			TokenSource:    "transcript",
-			Requests:       wire.Requests,
-			Turns:          wire.Turns,
-			TranscriptPath: transcriptPath,
-			ResumeCommand:  resumeCmd,
+			TokenSource:      "transcript",
+			Requests:         wire.Requests,
+			Turns:            wire.Turns,
+			TranscriptPath:   transcriptPath,
+			ResumeCommand:    resumeCmd,
 		})
 
 		// Collect non-main subagent wires under <sessionDir>/agents/<agent-N>/wire.jsonl
@@ -841,18 +871,20 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 	var t3Idx *t3meta.Index
 	var orcaIdx *orcameta.Index
 	var miraIdx *mirameta.Index
+	var kettuIdx *kettumeta.Index
 	needHostedMeta := a.mode != model.SourceKimiDesktop
 	if needHostedMeta {
 		metaHint := roots[0].kimiHome
 		t3Idx = t3meta.Load(opts.RootPath == "", metaHint)
 		orcaIdx = orcameta.Load(opts.RootPath == "", metaHint)
 		miraIdx = mirameta.Load(opts.RootPath == "", metaHint)
+		kettuIdx = kettumeta.Load(opts.RootPath == "", metaHint)
 	}
 
 	var allRecords []model.Session
 	var totalHits, totalUpdated int
 	for _, root := range roots {
-		recs, hits, updated := collectRoot(root, opts, t3Idx, orcaIdx, miraIdx)
+		recs, hits, updated := collectRoot(root, opts, t3Idx, orcaIdx, miraIdx, kettuIdx)
 		allRecords = append(allRecords, recs...)
 		totalHits += hits
 		totalUpdated += updated

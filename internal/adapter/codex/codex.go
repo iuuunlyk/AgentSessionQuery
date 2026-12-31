@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter"
+	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/kettumeta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/mirameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/orcameta"
 	"github.com/iuuunlyk/AgentSessionQuery/internal/adapter/t3meta"
@@ -442,6 +443,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 	t3Idx := t3meta.Load(opts.RootPath == "", rootPath)
 	orcaIdx := orcameta.Load(opts.RootPath == "", rootPath)
 	miraIdx := mirameta.Load(opts.RootPath == "", rootPath)
+	kettuIdx := kettumeta.Load(opts.RootPath == "", rootPath)
 	sessionsDir := filepath.Join(rootPath, "sessions")
 	if _, err := os.Stat(sessionsDir); err != nil {
 		return adapter.CollectResult{Health: health}, nil
@@ -536,6 +538,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			"codex", sessionID, "", false,
 			model.SourceCodex, model.SourceT3Codex, model.SourceOrcaCodex, model.SourceMiraCodex,
 			t3Idx, orcaIdx, miraIdx,
+			model.SourceKettuCodex, kettuIdx,
 		)
 		src := hm.Source
 		status := ""
@@ -546,7 +549,7 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			title = hm.FallbackTitle
 			hasTitle = true
 		}
-		if wsPath == "" && hm.Workdir != "" {
+		if hm.Workdir != "" && (hm.HostName == model.HostKettu || wsPath == "") {
 			wsPath = model.NormalizeWindowsPath(hm.Workdir)
 		}
 		if hm.Status != "" {
@@ -554,18 +557,18 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 		}
 
 		rawRecords = append(rawRecords, model.Session{
-			Source:         src,
-			SessionID:      sessionID,
-			Lane:           parsed.Lane,
-			Title:          title,
-			NativeTitle:    nativeTitle,
-			HasTitle:       hasTitle,
-			ThreadName:     threadName,
-			HasThreadName:  nativeTitle != "",
-			LastActivity:   lastActivity,
-			WorkspacePath:  wsPath,
-			Model:          parsed.Model,
-			HasModel:       parsed.HasModel,
+			Source:           src,
+			SessionID:        sessionID,
+			Lane:             parsed.Lane,
+			Title:            title,
+			NativeTitle:      nativeTitle,
+			HasTitle:         hasTitle,
+			ThreadName:       threadName,
+			HasThreadName:    nativeTitle != "",
+			LastActivity:     lastActivity,
+			WorkspacePath:    wsPath,
+			Model:            parsed.Model,
+			HasModel:         parsed.HasModel,
 			Status:           status,
 			AdoptedFrom:      hm.AdoptedFrom,
 			OrcaSessionID:    hm.OrcaSessionID,
@@ -574,12 +577,15 @@ func (a *Adapter) Collect(opts adapter.CollectOptions) (adapter.CollectResult, e
 			OrcaRewound:      hm.OrcaRewound,
 			OrcaSegmentCount: hm.OrcaSegmentCount,
 			OrcaSwitches:     hm.OrcaSwitches,
+			KettuSessionID:   hm.KettuSessionID,
+			KettuTitle:       hm.KettuTitle,
+			KettuActive:      hm.KettuActive,
 			Tokens:           parsed.Tokens,
-			TokenSource:    "transcript",
-			Requests:       parsed.Requests,
-			Turns:          parsed.Turns,
-			TranscriptPath: normPath,
-			ResumeCommand:  "codex resume " + sessionID + " --dangerously-bypass-approvals-and-sandbox",
+			TokenSource:      "transcript",
+			Requests:         parsed.Requests,
+			Turns:            parsed.Turns,
+			TranscriptPath:   normPath,
+			ResumeCommand:    "codex resume " + sessionID + " --dangerously-bypass-approvals-and-sandbox",
 		})
 		return nil
 	})

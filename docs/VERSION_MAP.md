@@ -4,17 +4,17 @@
 
 | 文件路径 | 位置说明 | 当前值 |
 | --- | --- | --- |
-| `internal/cli/args.go` | `const AppVersion`（`-v` / `-h` 及构建自动嵌入 PE 版本资源真源） | `v2.6.1` |
-| `README.md` | 顶部当前版本说明及安装验证输出示例 | `v2.6.1` |
-| `README.en.md` | 顶部当前版本说明及安装验证输出示例 | `v2.6.1` |
-| `CHANGELOG.md` | 最新正式版本节标题 | `2.6.1` |
+| `internal/cli/args.go` | `const AppVersion`（`-v` / `-h` 及构建自动嵌入 PE 版本资源真源） | `v2.7.0` |
+| `README.md` | 顶部当前版本说明及安装验证输出示例 | `v2.7.0` |
+| `README.en.md` | 顶部当前版本说明及安装验证输出示例 | `v2.7.0` |
+| `CHANGELOG.md` | 最新正式版本节标题 | `2.7.0` |
 
 ## 定版前查漏命令（仓库根目录执行）
 
 ```powershell
-# 将 2\.6\.0 替换为上一发布版本号（点号转义）
-git grep -nE '2\.6\.0|\+dev|-dev' -- ':!CHANGELOG.md' ':!docs/v*-release-notes.md' ':!docs/VERSION_MAP.md' ':!README.md' ':!README.en.md'
-git grep -nE '2\.6\.0|\+dev|-dev' -- 'README.md' 'README.en.md'
+# 将 2\.6\.1 替换为上一发布版本号（点号转义）
+git grep -nE '2\.6\.1|\+dev|-dev' -- ':!CHANGELOG.md' ':!docs/v*-release-notes.md' ':!docs/VERSION_MAP.md' ':!README.md' ':!README.en.md'
+git grep -nE '2\.6\.1|\+dev|-dev' -- 'README.md' 'README.en.md'
 ```
 
 判据：表内所有落位点已替换为新版本号，且公开源码与 `README.md` / `README.en.md` 中旧版本号与 `+dev` / `-dev` 残留归零。

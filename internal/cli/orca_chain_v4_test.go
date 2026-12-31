@@ -211,7 +211,7 @@ func TestOrcaCrossEngineChainRecoveryAndAggregation(t *testing.T) {
 
 	// 1) AGY seg 1: Mira wins primary host, AdoptedFrom="orca -> mira", OrcaSessionID still attached!
 	hmAgy := adapter.ResolveHostedMeta("antigravity", "11111111-1111-4111-8111-111111111111", "", false,
-		model.SourceAntigravity, model.SourceT3Agy, model.SourceOrcaAgy, model.SourceMiraAgy, nil, orcaIdx, miraIdx)
+		model.SourceAntigravity, model.SourceT3Agy, model.SourceOrcaAgy, model.SourceMiraAgy, nil, orcaIdx, miraIdx, "", nil)
 	if hmAgy.Source != model.SourceMiraAgy {
 		t.Fatalf("AGY seg1 Source = %q, want %q", hmAgy.Source, model.SourceMiraAgy)
 	}
@@ -227,7 +227,7 @@ func TestOrcaCrossEngineChainRecoveryAndAggregation(t *testing.T) {
 
 	// 2) Codex seg: Orca fence 8 activity (18:30) > Mira (12:00) -> Orca wins as orca.codex!
 	hmCdx := adapter.ResolveHostedMeta("codex", "44444444-4444-4444-8444-444444444444", "", false,
-		model.SourceCodex, model.SourceT3Codex, model.SourceOrcaCodex, model.SourceMiraCodex, nil, orcaIdx, miraIdx)
+		model.SourceCodex, model.SourceT3Codex, model.SourceOrcaCodex, model.SourceMiraCodex, nil, orcaIdx, miraIdx, "", nil)
 	if hmCdx.Source != model.SourceOrcaCodex {
 		t.Fatalf("Codex seg Source = %q, want %q", hmCdx.Source, model.SourceOrcaCodex)
 	}
@@ -240,7 +240,7 @@ func TestOrcaCrossEngineChainRecoveryAndAggregation(t *testing.T) {
 
 	// 3) Rewound Kimi seg 2: recovered to orca.kimi, inherits Orca title, OrcaRewound=true, Status empty (preserves native failed)!
 	hmRew := adapter.ResolveHostedMeta("kimi", "session_22222222-2222-4222-8222-222222222222", "", false,
-		model.SourceKimi, model.SourceT3Kimi, model.SourceOrcaKimi, model.SourceMiraKimi, nil, orcaIdx, miraIdx)
+		model.SourceKimi, model.SourceT3Kimi, model.SourceOrcaKimi, model.SourceMiraKimi, nil, orcaIdx, miraIdx, "", nil)
 	if hmRew.Source != model.SourceOrcaKimi || !hmRew.OrcaRewound || hmRew.OrcaActive {
 		t.Fatalf("Rewound Kimi seg unexpected: source=%q rewound=%v active=%v", hmRew.Source, hmRew.OrcaRewound, hmRew.OrcaActive)
 	}
@@ -253,7 +253,7 @@ func TestOrcaCrossEngineChainRecoveryAndAggregation(t *testing.T) {
 
 	// 4) Active Kimi seg 3: OrcaActive=true, OrcaRewound=false, inherits completed status
 	hmAct := adapter.ResolveHostedMeta("kimi", "session_33333333-3333-4333-8333-333333333333", "", false,
-		model.SourceKimi, model.SourceT3Kimi, model.SourceOrcaKimi, model.SourceMiraKimi, nil, orcaIdx, miraIdx)
+		model.SourceKimi, model.SourceT3Kimi, model.SourceOrcaKimi, model.SourceMiraKimi, nil, orcaIdx, miraIdx, "", nil)
 	if hmAct.Source != model.SourceOrcaKimi || !hmAct.OrcaActive || hmAct.OrcaRewound || hmAct.Status != "completed" {
 		t.Fatalf("Active Kimi seg unexpected: %+v", hmAct)
 	}
@@ -272,7 +272,7 @@ func TestOrcaCrossEngineChainRecoveryAndAggregation(t *testing.T) {
 			LastActivity: t1, AdoptedFrom: hmAgy.AdoptedFrom,
 			OrcaSessionID: hmAgy.OrcaSessionID, OrcaTitle: hmAgy.OrcaTitle,
 			OrcaSegmentCount: hmAgy.OrcaSegmentCount, OrcaSwitches: hmAgy.OrcaSwitches,
-			Tokens: model.TokenBreakdown{Total: 5000, Input: 1000, Output: 200, CacheRead: 3800},
+			Tokens:   model.TokenBreakdown{Total: 5000, Input: 1000, Output: 200, CacheRead: 3800},
 			Requests: 10, Turns: 3,
 		},
 		{
@@ -281,7 +281,7 @@ func TestOrcaCrossEngineChainRecoveryAndAggregation(t *testing.T) {
 			WorkspacePath: `D:\Demo\Chain`, Model: "kimi-code/k3-256k", Status: "failed",
 			LastActivity: t2, OrcaSessionID: hmRew.OrcaSessionID, OrcaTitle: hmRew.OrcaTitle,
 			OrcaRewound: hmRew.OrcaRewound, OrcaSegmentCount: hmRew.OrcaSegmentCount, OrcaSwitches: hmRew.OrcaSwitches,
-			Tokens: model.TokenBreakdown{Total: 700, Input: 100, Output: 50, CacheRead: 550},
+			Tokens:   model.TokenBreakdown{Total: 700, Input: 100, Output: 50, CacheRead: 550},
 			Requests: 2, Turns: 1,
 		},
 		{
@@ -290,7 +290,7 @@ func TestOrcaCrossEngineChainRecoveryAndAggregation(t *testing.T) {
 			WorkspacePath: `D:\Demo\Chain`, Model: "kimi-code/k3-256k", Status: "completed",
 			LastActivity: t3, OrcaSessionID: hmAct.OrcaSessionID, OrcaTitle: hmAct.OrcaTitle,
 			OrcaActive: hmAct.OrcaActive, OrcaSegmentCount: hmAct.OrcaSegmentCount, OrcaSwitches: hmAct.OrcaSwitches,
-			Tokens: model.TokenBreakdown{Total: 9000, Input: 500, Output: 300, CacheRead: 8200},
+			Tokens:   model.TokenBreakdown{Total: 9000, Input: 500, Output: 300, CacheRead: 8200},
 			Requests: 20, Turns: 5,
 		},
 		{

@@ -88,7 +88,7 @@ func (st styler) source(text string) string {
 		return text
 	}
 	switch model.SourceHost(strings.ToLower(strings.TrimSpace(text))) {
-	case model.HostOrca, model.HostMira, model.HostT3:
+	case model.HostOrca, model.HostMira, model.HostT3, model.HostKettu:
 		return st.wrap(ansiBrightBlue, text)
 	case model.HostApp:
 		return st.wrap(ansiYellow, text)

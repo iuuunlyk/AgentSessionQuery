@@ -12,7 +12,7 @@ import (
 	"github.com/iuuunlyk/AgentSessionQuery/internal/model"
 )
 
-const AppVersion = "v2.6.1"
+const AppVersion = "v2.7.0"
 
 type Options struct {
 	Subcommand string // "" | "cache"
@@ -75,13 +75,14 @@ type paramSpec struct {
 var canonicalSources = []string{
 	// Family & entry query selectors
 	"codex", "claude", "workbuddy", "codebuddy", "agy", "antigravity", "kimi", "gemini",
-	"sh", "app", "t3", "orca", "mira", "all",
+	"sh", "app", "t3", "orca", "mira", "kettu", "all",
 	// Concrete v4.4 <entry>.<harness> sources
 	"sh.codex", "sh.claude", "sh.codebuddy", "sh.agy", "sh.kimi", "sh.gemini",
 	"app.workbuddy", "app.agy", "app.kimiwork",
 	"t3.agy", "t3.claude", "t3.codex", "t3.codebuddy", "t3.kimi",
 	"orca.agy", "orca.claude", "orca.codex", "orca.codebuddy", "orca.kimi",
 	"mira.agy", "mira.claude", "mira.codex", "mira.kimi",
+	"kettu.agy", "kettu.claude", "kettu.codex", "kettu.codebuddy", "kettu.kimi",
 }
 
 // sourceAliases maps legacy names, short forms, and normalized slash forms (after '/' -> '.')
@@ -183,6 +184,48 @@ var sourceAliases = map[string]string{
 	"mr.kimi":          "mira.kimi",
 	"mira.kim":         "mira.kimi",
 
+	// Kettu legacy & short aliases
+	"kt":                "kettu",
+	"kt-cld":            "kettu.claude",
+	"kt-claude":         "kettu.claude",
+	"kettu-claude":      "kettu.claude",
+	"kettu-cld":         "kettu.claude",
+	"kt.cld":            "kettu.claude",
+	"kt.claude":         "kettu.claude",
+	"kettu.cld":         "kettu.claude",
+	"kt-cdx":            "kettu.codex",
+	"kt-codex":          "kettu.codex",
+	"kettu-codex":       "kettu.codex",
+	"kettu-cdx":         "kettu.codex",
+	"kt.cdx":            "kettu.codex",
+	"kt.codex":          "kettu.codex",
+	"kettu.cdx":         "kettu.codex",
+	"kt-cb":             "kettu.codebuddy",
+	"kt-cdb":            "kettu.codebuddy",
+	"kt-codebuddy":      "kettu.codebuddy",
+	"kettu-codebuddy":   "kettu.codebuddy",
+	"kettu-cb":          "kettu.codebuddy",
+	"kettu-cdb":         "kettu.codebuddy",
+	"kt.cb":             "kettu.codebuddy",
+	"kt.cdb":            "kettu.codebuddy",
+	"kt.codebuddy":      "kettu.codebuddy",
+	"kettu.cb":          "kettu.codebuddy",
+	"kettu.cdb":         "kettu.codebuddy",
+	"kt-agy":            "kettu.agy",
+	"kt-antigravity":    "kettu.agy",
+	"kettu-agy":         "kettu.agy",
+	"kettu-antigravity": "kettu.agy",
+	"kt.agy":            "kettu.agy",
+	"kt.antigravity":    "kettu.agy",
+	"kettu.antigravity": "kettu.agy",
+	"kt-kim":            "kettu.kimi",
+	"kt-kimi":           "kettu.kimi",
+	"kettu-kimi":        "kettu.kimi",
+	"kettu-kim":         "kettu.kimi",
+	"kt.kim":            "kettu.kimi",
+	"kt.kimi":           "kettu.kimi",
+	"kettu.kim":         "kettu.kimi",
+
 	// Native CLI (sh.*) & Desktop (app.*) aliases
 	"sh.antigravity":      "sh.agy",
 	"cli.agy":             "sh.agy",
@@ -236,6 +279,8 @@ var hostAliases = map[string]string{
 	"mira":    model.HostMira,
 	"mr":      model.HostMira,
 	"mirasim": model.HostMira,
+	"kettu":   model.HostKettu,
+	"kt":      model.HostKettu,
 }
 
 var engineAliases = map[string]string{
@@ -479,7 +524,7 @@ func validateSpecValue(spec *paramSpec, val string) (string, bool) {
 func invalidSpecValueError(spec *paramSpec, label string) error {
 	if spec.name == "Source" {
 		return argErr(
-			"%s 只能是：家族（codex / claude / workbuddy / codebuddy / agy / kimi / gemini）、入口（sh / app / t3 / orca / mira / all，兼容 cli / desktop / or / mr）或细分来源（<入口>.<内核>，如 orca.agy、sh.codex、app.kimiwork；兼容斜杠与旧缩写）",
+			"%s 只能是：家族（codex / claude / workbuddy / codebuddy / agy / kimi / gemini）、入口（sh / app / t3 / orca / mira / kettu / all，兼容 cli / desktop / or / mr / kt）或细分来源（<入口>.<内核>，如 orca.agy、sh.codex、app.kimiwork、kettu.codebuddy；兼容斜杠与旧缩写）",
 			label,
 		)
 	}
@@ -778,52 +823,53 @@ func parseWithinDays(raw string, now time.Time) (*time.Time, *time.Time, error) 
 }
 
 func HelpText() string {
-	return fmt.Sprintf(`asq (%s) - 本机 Codex / Claude / WorkBuddy / CodeBuddy / Antigravity / Kimi / T3 Code / Orca / Mira / Gemini 历史会话统一查询命令
+	return fmt.Sprintf(`asq (%s) - 本机 Codex / Claude / WorkBuddy / CodeBuddy / Antigravity / Kimi / T3 Code / Orca / Mira / Kettu / Gemini 历史会话统一查询命令
 
 用法:
   asq [来源] [条数] [选项]       （可省略来源，默认 all；裸敲 asq 显示帮助）
   asq cache <status|rebuild>
 
 正交双维筛选（参数不区分大小写，支持逗号多选，可省略来源直接使用）:
-  -host <入口>    按交互入口/宿主筛选：sh（别名 cli）/ app（别名 desktop）/ t3 / orca（别名 or）/ mira（别名 mr）
+  -host <入口>    按交互入口/宿主筛选：sh（别名 cli）/ app（别名 desktop）/ t3 / orca（别名 or）/ mira（别名 mr）/ kettu（别名 kt）
   -ai <内核>      按智能体内核筛选：codex / claude / workbuddy / codebuddy / agy / kimi / gemini
                   （兼容 -engine / -agent 别名，及 antigravity / kimiwork / cld / cdx / cdb / kim / gem / wkb 简写）
 
 家族与快捷来源（与 -host / -ai 完全兼容）:
-  codex        查询本机全部 Codex 会话（sh.codex / t3.codex / orca.codex / mira.codex）
-  claude       查询本机全部 Claude Code 会话（sh.claude / t3.claude / orca.claude / mira.claude）
+  codex        查询本机全部 Codex 会话（sh.codex / t3.codex / orca.codex / mira.codex / kettu.codex）
+  claude       查询本机全部 Claude Code 会话（sh.claude / t3.claude / orca.claude / mira.claude / kettu.claude）
   workbuddy    查询本机 WorkBuddy 桌面端会话（app.workbuddy，~/.workbuddy/workbuddy.db 只读）
-  codebuddy    查询本机全部 CodeBuddy 会话（sh.codebuddy / t3.codebuddy / orca.codebuddy）
-  agy          查询本机全部 Antigravity 会话（sh.agy / app.agy / t3.agy / orca.agy / mira.agy）
+  codebuddy    查询本机全部 CodeBuddy 会话（sh.codebuddy / t3.codebuddy / orca.codebuddy / kettu.codebuddy）
+  agy          查询本机全部 Antigravity 会话（sh.agy / app.agy / t3.agy / orca.agy / mira.agy / kettu.agy）
   antigravity  同 agy，查询全部 Antigravity 会话（仅查纯原生终端请用 asq sh.agy 或 asq agy -host sh）
-  kimi         查询本机全部 Kimi 会话（sh.kimi / app.kimiwork / t3.kimi / orca.kimi / mira.kimi）
+  kimi         查询本机全部 Kimi 会话（sh.kimi / app.kimiwork / t3.kimi / orca.kimi / mira.kimi / kettu.kimi）
   gemini       查询本机 Google Gemini CLI 会话（sh.gemini，~/.gemini/tmp）
   sh, cli      全部终端直连 CLI 会话（sh.codex / sh.claude / sh.codebuddy / sh.agy / sh.kimi / sh.gemini）
   app, desktop 全部官方桌面端会话（app.workbuddy / app.agy / app.kimiwork）
   t3           T3 Code 下全部会话（t3.claude / t3.codex / t3.codebuddy / t3.agy / t3.kimi）
   orca, or     Orca 下全部会话（orca.claude / orca.codex / orca.codebuddy / orca.agy / orca.kimi）
   mira, mr     Mira 下全部托管会话（mira.claude / mira.codex / mira.agy / mira.kimi）
+  kettu, kt    Kettu 下已关联原生会话（kettu.claude / kettu.codex / kettu.codebuddy / kettu.agy / kettu.kimi）
   all          跨客户端联合查询全部已安装数据源（传入任意 -选项 时可省略）
 
-规范细分来源（零字典 <入口>.<内核>；输入同时兼容 <入口>/<内核> 与 or-*/mr-*/t3-*/kimi-desktop 等旧别名）:
+规范细分来源（零字典 <入口>.<内核>；输入同时兼容 <入口>/<内核> 与 or-*/mr-*/t3-*/kt-*/kimi-desktop 等别名）:
   终端直连:    sh.codex / sh.claude / sh.codebuddy / sh.agy / sh.kimi / sh.gemini
   官方桌面端:  app.workbuddy / app.agy / app.kimiwork
-  工作台挂载:  t3.<内核> / orca.<内核> / mira.<内核>（如 orca.agy、orca.codebuddy、mira.codex）
+  工作台挂载:  t3.<内核> / orca.<内核> / mira.<内核> / kettu.<内核>（如 orca.agy、orca.codebuddy、kettu.kimi）
 
 常用选项:
   -n, -Limit <N>             输出条数（默认 20；屏幕视图上限 200，-AsJson 导出无上限）
   -g, -Global                全局查询，不按当前工作目录筛选
   -r, -IncludeSubdirectories 当前目录及子目录
   -WorkspacePath <路径>      指定工作区筛选路径（默认当前目录）
-  -q <词>                    按 SessionId / OrcaSessionId / Title / WorkspacePath 统一模糊检索
+  -q <词>                    按 SessionId / OrcaSessionId / KettuSessionId / Title / WorkspacePath 统一模糊检索
   -t, -TitleLike <词>        仅按 Title 模糊检索
-  -s, -SessionId <id>        跨项目查看指定会话完整详情；传入 Orca 会话编号（含前缀）时展示整条跨引擎切换链路与汇总 Tokens
+  -s, -SessionId <id>        跨项目查看指定会话完整详情；传入 Orca 或 Kettu 会话编号时展示对应逻辑会话整链汇总
   -d, -WithinDays <值>       按最后活动时间筛选：today / yesterday / week / month / N / Nd
   -o, -SortBy <字段>         排序：LastActivity（默认）/ WorkspacePath / Tokens / Credits
   -c, -ShowCommands          详细视图（含路径、恢复命令与 6 字段 Token 明细）
   -AsJson                    输出紧凑 JSON 合约供脚本集成
-  -FullSessionId             列表显示完整 SessionId（默认 8 位 / 子智能体 ag- + 6 位）
-  -MainOnly, --main-only     仅显示主会话，隐藏子智能体
+  -FullSessionId             列表显示完整 SessionId（默认列头 ShortId 显示前缀缩写；开启后列头 FullSessionId 显示完整编号）
+  -MainOnly, --main-only     仅显示主会话，隐藏子智能体（列表与 -s 查询均生效）
   -NoCache, --no-cache       绕过本地增量缓存直扫源文件
   -h, -?, --help             显示帮助
   -v, -Version               显示版本号
@@ -849,10 +895,12 @@ WorkBuddy 专属选项:
   asq sh -g                          只看全部终端直连 CLI 会话（兼容 asq cli -g / -host sh）
   asq app -g                         只看全部官方桌面端（兼容 asq desktop -g / -host app）
   asq orca.agy -g                    仅查 Orca 下的 Antigravity 会话（兼容 orca/agy、or-agy）
+  asq kettu -g                       查看 Kettu 下已关联原生会话（兼容 asq kt -g / -host kettu）
   asq app.kimiwork -g                仅查 Kimi Desktop 桌面端会话（兼容 kimi-desktop）
   asq orca -ai kimi,agy -g           只看 Orca 下的 Kimi 与 Antigravity 会话
   asq -s 6cacc3da -g                 传入 Orca 会话编号，查看跨引擎切换全链路与汇总 Tokens
-  asq -s d6529f05 -g                 传入底层会话编号，查看单段完整详情与 Orca 归属
+  asq -s <kettu_session_id> -g       传入 Kettu 会话编号，查看其关联原生段整链汇总
+  asq -s d6529f05 -g                 传入底层会话编号，查看单段完整详情与宿主归属
   asq workbuddy -g -Tokens -Credits  WorkBuddy 列表同时展示 Token 与显示积分
   asq cache status                   查看本地增量索引缓存状态
 

@@ -7,12 +7,12 @@ import (
 
 const (
 	// Concrete Source identifiers following v4.4 zero-dictionary <entry>.<harness> convention.
-	SourceCodex       = "sh.codex"      // Native Codex CLI
-	SourceClaude      = "sh.claude"     // Native Claude Code CLI
-	SourceCodeBuddy   = "sh.codebuddy"  // Native CodeBuddy CLI
-	SourceAntigravity = "sh.agy"        // Native Antigravity CLI
-	SourceKimi        = "sh.kimi"       // Native Kimi Code CLI
-	SourceGemini      = "sh.gemini"     // Native Google Gemini CLI
+	SourceCodex       = "sh.codex"     // Native Codex CLI
+	SourceClaude      = "sh.claude"    // Native Claude Code CLI
+	SourceCodeBuddy   = "sh.codebuddy" // Native CodeBuddy CLI
+	SourceAntigravity = "sh.agy"       // Native Antigravity CLI
+	SourceKimi        = "sh.kimi"      // Native Kimi Code CLI
+	SourceGemini      = "sh.gemini"    // Native Google Gemini CLI
 
 	SourceWorkBuddy   = "app.workbuddy" // WorkBuddy Desktop App
 	SourceAgyDesktop  = "app.agy"       // Antigravity Desktop App / IDE (~/.gemini/antigravity)
@@ -38,6 +38,13 @@ const (
 	SourceMiraCodex  = "mira.codex"  // Mira -> Codex
 	SourceMiraKimi   = "mira.kimi"   // Mira -> Kimi Code
 
+	SourceKettu       = "kettu"           // query selector: all Kettu-managed sessions
+	SourceKettuAgy    = "kettu.agy"       // Kettu -> Antigravity
+	SourceKettuClaude = "kettu.claude"    // Kettu -> Claude Code
+	SourceKettuCodex  = "kettu.codex"     // Kettu -> Codex
+	SourceKettuCB     = "kettu.codebuddy" // Kettu -> CodeBuddy
+	SourceKettuKimi   = "kettu.kimi"      // Kettu -> Kimi Code
+
 	// Family & entry query selectors (all hosts for an engine, all engines for an entry, or all)
 	SourceSh  = "sh"  // query selector: all sh.* native CLI sessions
 	SourceApp = "app" // query selector: all app.* official desktop sessions
@@ -54,11 +61,12 @@ const (
 	EngineGemini    = "gemini"
 
 	// Canonical Host values (dimension 2: entry/surface runtime aligned with v4.4)
-	HostSh   = "sh"
-	HostApp  = "app"
-	HostT3   = "t3"
-	HostOrca = "orca"
-	HostMira = "mira"
+	HostSh    = "sh"
+	HostApp   = "app"
+	HostT3    = "t3"
+	HostOrca  = "orca"
+	HostMira  = "mira"
+	HostKettu = "kettu"
 
 	// Backward-compatible internal aliases
 	HostCLI     = HostSh
@@ -70,15 +78,15 @@ var (
 		EngineCodex, EngineClaude, EngineWorkBuddy, EngineCodeBuddy, EngineAgy, EngineKimi, EngineGemini,
 	}
 	AllHosts = []string{
-		HostSh, HostApp, HostT3, HostOrca, HostMira,
+		HostSh, HostApp, HostT3, HostOrca, HostMira, HostKettu,
 	}
 	AllConcreteSources = []string{
-		SourceCodex, SourceT3Codex, SourceOrcaCodex, SourceMiraCodex,
-		SourceClaude, SourceT3Claude, SourceOrcaClaude, SourceMiraClaude,
+		SourceCodex, SourceT3Codex, SourceOrcaCodex, SourceMiraCodex, SourceKettuCodex,
+		SourceClaude, SourceT3Claude, SourceOrcaClaude, SourceMiraClaude, SourceKettuClaude,
 		SourceWorkBuddy,
-		SourceCodeBuddy, SourceT3CB, SourceOrcaCB,
-		SourceAntigravity, SourceAgyDesktop, SourceT3Agy, SourceOrcaAgy, SourceMiraAgy,
-		SourceKimi, SourceKimiDesktop, SourceT3Kimi, SourceOrcaKimi, SourceMiraKimi,
+		SourceCodeBuddy, SourceT3CB, SourceOrcaCB, SourceKettuCB,
+		SourceAntigravity, SourceAgyDesktop, SourceT3Agy, SourceOrcaAgy, SourceMiraAgy, SourceKettuAgy,
+		SourceKimi, SourceKimiDesktop, SourceT3Kimi, SourceOrcaKimi, SourceMiraKimi, SourceKettuKimi,
 		SourceGemini,
 	}
 )
@@ -114,6 +122,8 @@ func SourceHost(src string) string {
 		return HostOrca
 	case IsMiraSource(src):
 		return HostMira
+	case IsKettuSource(src):
+		return HostKettu
 	case IsAppSource(src):
 		return HostApp
 	case IsShSource(src):
@@ -140,23 +150,23 @@ func SessionHost(s Session) string {
 }
 
 func IsAgyFamily(src string) bool {
-	return src == EngineAgy || src == "antigravity" || src == SourceAntigravity || src == SourceAgyDesktop || src == SourceT3Agy || src == SourceOrcaAgy || src == SourceMiraAgy
+	return src == EngineAgy || src == "antigravity" || src == SourceAntigravity || src == SourceAgyDesktop || src == SourceT3Agy || src == SourceOrcaAgy || src == SourceMiraAgy || src == SourceKettuAgy
 }
 
 func IsClaudeFamily(src string) bool {
-	return src == EngineClaude || src == SourceClaude || src == SourceT3Claude || src == SourceOrcaClaude || src == SourceMiraClaude
+	return src == EngineClaude || src == SourceClaude || src == SourceT3Claude || src == SourceOrcaClaude || src == SourceMiraClaude || src == SourceKettuClaude
 }
 
 func IsCodexFamily(src string) bool {
-	return src == EngineCodex || src == SourceCodex || src == SourceT3Codex || src == SourceOrcaCodex || src == SourceMiraCodex
+	return src == EngineCodex || src == SourceCodex || src == SourceT3Codex || src == SourceOrcaCodex || src == SourceMiraCodex || src == SourceKettuCodex
 }
 
 func IsCodeBuddyFamily(src string) bool {
-	return src == EngineCodeBuddy || src == SourceCodeBuddy || src == SourceT3CB || src == SourceOrcaCB
+	return src == EngineCodeBuddy || src == SourceCodeBuddy || src == SourceT3CB || src == SourceOrcaCB || src == SourceKettuCB
 }
 
 func IsKimiFamily(src string) bool {
-	return src == EngineKimi || src == SourceKimi || src == SourceKimiDesktop || src == SourceT3Kimi || src == SourceOrcaKimi || src == SourceMiraKimi
+	return src == EngineKimi || src == SourceKimi || src == SourceKimiDesktop || src == SourceT3Kimi || src == SourceOrcaKimi || src == SourceMiraKimi || src == SourceKettuKimi
 }
 
 func IsWorkBuddyFamily(src string) bool {
@@ -187,8 +197,12 @@ func IsMiraSource(src string) bool {
 	return strings.HasPrefix(src, "mira.")
 }
 
+func IsKettuSource(src string) bool {
+	return strings.HasPrefix(src, "kettu.")
+}
+
 func IsHostedSource(src string) bool {
-	return IsT3Source(src) || IsOrcaSource(src) || IsMiraSource(src)
+	return IsT3Source(src) || IsOrcaSource(src) || IsMiraSource(src) || IsKettuSource(src)
 }
 
 // TokenBreakdown stores the 6-field identity token accounting:
@@ -247,6 +261,11 @@ type Session struct {
 	OrcaRewound      bool              `json:"orcaRewound,omitempty"`
 	OrcaSegmentCount int               `json:"orcaSegmentCount,omitempty"`
 	OrcaSwitches     []OrcaSwitchEvent `json:"orcaSwitches,omitempty"`
+
+	// Kettu logical-session metadata
+	KettuSessionID string `json:"kettuSessionId,omitempty"`
+	KettuTitle     string `json:"-"`
+	KettuActive    bool   `json:"kettuActive,omitempty"`
 
 	// Source-specific fields (also serialized cleanly into extra_json in SQLite cache)
 	Lane           string `json:"lane,omitempty"`           // Codex: Codex | OMX

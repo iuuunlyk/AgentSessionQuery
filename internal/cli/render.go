@@ -193,61 +193,63 @@ func strPtrIf(has bool, v string) *string {
 }
 
 type codexJSONRow struct {
-	Source           string  `json:"Source"`
-	Engine           string  `json:"Engine"`
-	Host             string  `json:"Host"`
-	Lane             string  `json:"Lane"`
-	SessionId        string  `json:"SessionId"`
-	Title            *string `json:"Title"`
-	NativeTitle      string  `json:"NativeTitle,omitempty"`
-	ThreadName       *string `json:"ThreadName"`
-	LastActivity     string  `json:"LastActivity"`
-	WorkspacePath    string  `json:"WorkspacePath"`
-	Model            *string `json:"Model"`
+	Source           string                  `json:"Source"`
+	Engine           string                  `json:"Engine"`
+	Host             string                  `json:"Host"`
+	Lane             string                  `json:"Lane"`
+	SessionId        string                  `json:"SessionId"`
+	Title            *string                 `json:"Title"`
+	NativeTitle      string                  `json:"NativeTitle,omitempty"`
+	ThreadName       *string                 `json:"ThreadName"`
+	LastActivity     string                  `json:"LastActivity"`
+	WorkspacePath    string                  `json:"WorkspacePath"`
+	Model            *string                 `json:"Model"`
 	Status           string                  `json:"Status,omitempty"`
 	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
 	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	KettuSessionId   string                  `json:"KettuSessionId,omitempty"`
 	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
 	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
 	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
 	Tokens           int64                   `json:"Tokens"`
-	InputTokens      int64   `json:"InputTokens"`
-	OutputTokens     int64   `json:"OutputTokens"`
-	CacheReadTokens  int64   `json:"CacheReadTokens"`
-	CacheWriteTokens int64   `json:"CacheWriteTokens"`
-	ReasoningTokens  int64   `json:"ReasoningTokens"`
-	TranscriptPath   string  `json:"TranscriptPath"`
-	ResumeCommand    string  `json:"ResumeCommand"`
+	InputTokens      int64                   `json:"InputTokens"`
+	OutputTokens     int64                   `json:"OutputTokens"`
+	CacheReadTokens  int64                   `json:"CacheReadTokens"`
+	CacheWriteTokens int64                   `json:"CacheWriteTokens"`
+	ReasoningTokens  int64                   `json:"ReasoningTokens"`
+	TranscriptPath   string                  `json:"TranscriptPath"`
+	ResumeCommand    string                  `json:"ResumeCommand"`
 }
 
 type claudeJSONRow struct {
-	Source           string  `json:"Source"`
-	Engine           string  `json:"Engine"`
-	Host             string  `json:"Host"`
-	SessionId        string  `json:"SessionId"`
-	Title            *string `json:"Title"`
-	NativeTitle      string  `json:"NativeTitle,omitempty"`
-	WorkspacePath    string  `json:"WorkspacePath"`
-	GitBranch        *string `json:"GitBranch"`
-	Mode             *string `json:"Mode"`
-	LastActivity     string  `json:"LastActivity"`
-	MessageCount     *int64  `json:"MessageCount"`
-	RoutingName      string  `json:"RoutingName"`
-	Model            *string `json:"Model"`
+	Source           string                  `json:"Source"`
+	Engine           string                  `json:"Engine"`
+	Host             string                  `json:"Host"`
+	SessionId        string                  `json:"SessionId"`
+	Title            *string                 `json:"Title"`
+	NativeTitle      string                  `json:"NativeTitle,omitempty"`
+	WorkspacePath    string                  `json:"WorkspacePath"`
+	GitBranch        *string                 `json:"GitBranch"`
+	Mode             *string                 `json:"Mode"`
+	LastActivity     string                  `json:"LastActivity"`
+	MessageCount     *int64                  `json:"MessageCount"`
+	RoutingName      string                  `json:"RoutingName"`
+	Model            *string                 `json:"Model"`
 	Status           string                  `json:"Status,omitempty"`
 	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
 	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	KettuSessionId   string                  `json:"KettuSessionId,omitempty"`
 	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
 	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
 	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
 	Tokens           int64                   `json:"Tokens"`
-	InputTokens      int64   `json:"InputTokens"`
-	OutputTokens     int64   `json:"OutputTokens"`
-	CacheReadTokens  int64   `json:"CacheReadTokens"`
-	CacheWriteTokens int64   `json:"CacheWriteTokens"`
-	ReasoningTokens  int64   `json:"ReasoningTokens"`
-	TranscriptPath   string  `json:"TranscriptPath"`
-	ResumeCommand    *string `json:"ResumeCommand"`
+	InputTokens      int64                   `json:"InputTokens"`
+	OutputTokens     int64                   `json:"OutputTokens"`
+	CacheReadTokens  int64                   `json:"CacheReadTokens"`
+	CacheWriteTokens int64                   `json:"CacheWriteTokens"`
+	ReasoningTokens  int64                   `json:"ReasoningTokens"`
+	TranscriptPath   string                  `json:"TranscriptPath"`
+	ResumeCommand    *string                 `json:"ResumeCommand"`
 }
 
 type workbuddyJSONRow struct {
@@ -278,63 +280,65 @@ type workbuddyJSONRow struct {
 }
 
 type agyJSONRow struct {
-	Source           string  `json:"Source"`
-	Engine           string  `json:"Engine"`
-	Host             string  `json:"Host"`
-	SessionId        string  `json:"SessionId"`
-	Title            string  `json:"Title"`
-	NativeTitle      string  `json:"NativeTitle,omitempty"`
-	WorkspacePath    string  `json:"WorkspacePath"`
-	Model            *string `json:"Model"`
+	Source           string                  `json:"Source"`
+	Engine           string                  `json:"Engine"`
+	Host             string                  `json:"Host"`
+	SessionId        string                  `json:"SessionId"`
+	Title            string                  `json:"Title"`
+	NativeTitle      string                  `json:"NativeTitle,omitempty"`
+	WorkspacePath    string                  `json:"WorkspacePath"`
+	Model            *string                 `json:"Model"`
 	Status           string                  `json:"Status"`
 	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
 	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	KettuSessionId   string                  `json:"KettuSessionId,omitempty"`
 	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
 	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
 	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
 	LastActivity     string                  `json:"LastActivity"`
-	Tokens           int64   `json:"Tokens"`
-	InputTokens      int64   `json:"InputTokens"`
-	OutputTokens     int64   `json:"OutputTokens"`
-	CacheReadTokens  int64   `json:"CacheReadTokens"`
-	CacheWriteTokens int64   `json:"CacheWriteTokens"`
-	ReasoningTokens  int64   `json:"ReasoningTokens"`
-	Requests         int64   `json:"Requests"`
-	Turns            int64   `json:"Turns"`
-	IsSubagent       bool    `json:"IsSubagent"`
-	ParentSessionId  string  `json:"ParentSessionId,omitempty"`
-	TranscriptPath   string  `json:"TranscriptPath"`
+	Tokens           int64                   `json:"Tokens"`
+	InputTokens      int64                   `json:"InputTokens"`
+	OutputTokens     int64                   `json:"OutputTokens"`
+	CacheReadTokens  int64                   `json:"CacheReadTokens"`
+	CacheWriteTokens int64                   `json:"CacheWriteTokens"`
+	ReasoningTokens  int64                   `json:"ReasoningTokens"`
+	Requests         int64                   `json:"Requests"`
+	Turns            int64                   `json:"Turns"`
+	IsSubagent       bool                    `json:"IsSubagent"`
+	ParentSessionId  string                  `json:"ParentSessionId,omitempty"`
+	TranscriptPath   string                  `json:"TranscriptPath"`
 }
 
 type codebuddyJSONRow struct {
-	Source           string   `json:"Source"`
-	Engine           string   `json:"Engine"`
-	Host             string   `json:"Host"`
-	SessionId        string   `json:"SessionId"`
-	Title            string   `json:"Title"`
-	NativeTitle      string   `json:"NativeTitle,omitempty"`
-	WorkspacePath    string   `json:"WorkspacePath"`
-	Model            *string  `json:"Model"`
+	Source           string                  `json:"Source"`
+	Engine           string                  `json:"Engine"`
+	Host             string                  `json:"Host"`
+	SessionId        string                  `json:"SessionId"`
+	Title            string                  `json:"Title"`
+	NativeTitle      string                  `json:"NativeTitle,omitempty"`
+	WorkspacePath    string                  `json:"WorkspacePath"`
+	Model            *string                 `json:"Model"`
 	Status           string                  `json:"Status"`
 	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
 	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	KettuSessionId   string                  `json:"KettuSessionId,omitempty"`
 	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
 	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
 	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
 	LastActivity     string                  `json:"LastActivity"`
-	Tokens           int64    `json:"Tokens"`
-	InputTokens      int64    `json:"InputTokens"`
-	OutputTokens     int64    `json:"OutputTokens"`
-	CacheReadTokens  int64    `json:"CacheReadTokens"`
-	CacheWriteTokens int64    `json:"CacheWriteTokens"`
-	ReasoningTokens  int64    `json:"ReasoningTokens"`
-	Credits          *float64 `json:"Credits"`
-	Requests         int64    `json:"Requests"`
-	Turns            int64    `json:"Turns"`
-	IsSubagent       bool     `json:"IsSubagent"`
-	ParentSessionId  string   `json:"ParentSessionId,omitempty"`
-	TranscriptPath   string   `json:"TranscriptPath"`
-	ResumeCommand    *string  `json:"ResumeCommand"`
+	Tokens           int64                   `json:"Tokens"`
+	InputTokens      int64                   `json:"InputTokens"`
+	OutputTokens     int64                   `json:"OutputTokens"`
+	CacheReadTokens  int64                   `json:"CacheReadTokens"`
+	CacheWriteTokens int64                   `json:"CacheWriteTokens"`
+	ReasoningTokens  int64                   `json:"ReasoningTokens"`
+	Credits          *float64                `json:"Credits"`
+	Requests         int64                   `json:"Requests"`
+	Turns            int64                   `json:"Turns"`
+	IsSubagent       bool                    `json:"IsSubagent"`
+	ParentSessionId  string                  `json:"ParentSessionId,omitempty"`
+	TranscriptPath   string                  `json:"TranscriptPath"`
+	ResumeCommand    *string                 `json:"ResumeCommand"`
 }
 
 type geminiJSONRow struct {
@@ -359,65 +363,67 @@ type geminiJSONRow struct {
 }
 
 type kimiJSONRow struct {
-	Source           string  `json:"Source"`
-	Engine           string  `json:"Engine"`
-	Host             string  `json:"Host"`
-	SessionId        string  `json:"SessionId"`
-	Title            string  `json:"Title"`
-	NativeTitle      string  `json:"NativeTitle,omitempty"`
-	WorkspacePath    string  `json:"WorkspacePath"`
-	Model            *string `json:"Model"`
+	Source           string                  `json:"Source"`
+	Engine           string                  `json:"Engine"`
+	Host             string                  `json:"Host"`
+	SessionId        string                  `json:"SessionId"`
+	Title            string                  `json:"Title"`
+	NativeTitle      string                  `json:"NativeTitle,omitempty"`
+	WorkspacePath    string                  `json:"WorkspacePath"`
+	Model            *string                 `json:"Model"`
 	Status           string                  `json:"Status"`
 	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
 	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	KettuSessionId   string                  `json:"KettuSessionId,omitempty"`
 	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
 	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
 	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
 	LastActivity     string                  `json:"LastActivity"`
-	Tokens           int64   `json:"Tokens"`
-	InputTokens      int64   `json:"InputTokens"`
-	OutputTokens     int64   `json:"OutputTokens"`
-	CacheReadTokens  int64   `json:"CacheReadTokens"`
-	CacheWriteTokens int64   `json:"CacheWriteTokens"`
-	ReasoningTokens  int64   `json:"ReasoningTokens"`
-	Requests         int64   `json:"Requests"`
-	Turns            int64   `json:"Turns"`
-	IsSubagent       bool    `json:"IsSubagent"`
-	ParentSessionId  string  `json:"ParentSessionId,omitempty"`
-	TranscriptPath   string  `json:"TranscriptPath"`
-	ResumeCommand    *string `json:"ResumeCommand"`
+	Tokens           int64                   `json:"Tokens"`
+	InputTokens      int64                   `json:"InputTokens"`
+	OutputTokens     int64                   `json:"OutputTokens"`
+	CacheReadTokens  int64                   `json:"CacheReadTokens"`
+	CacheWriteTokens int64                   `json:"CacheWriteTokens"`
+	ReasoningTokens  int64                   `json:"ReasoningTokens"`
+	Requests         int64                   `json:"Requests"`
+	Turns            int64                   `json:"Turns"`
+	IsSubagent       bool                    `json:"IsSubagent"`
+	ParentSessionId  string                  `json:"ParentSessionId,omitempty"`
+	TranscriptPath   string                  `json:"TranscriptPath"`
+	ResumeCommand    *string                 `json:"ResumeCommand"`
 }
 
 type allJSONRow struct {
-	Source           string   `json:"Source"`
-	Engine           string   `json:"Engine"`
-	Host             string   `json:"Host"`
-	SessionId        string   `json:"SessionId"`
-	Title            string   `json:"Title"`
-	NativeTitle      string   `json:"NativeTitle,omitempty"`
-	WorkspacePath    string   `json:"WorkspacePath"`
-	Model            string   `json:"Model"`
-	LastActivity     string   `json:"LastActivity"`
-	Tokens           int64    `json:"Tokens"`
-	InputTokens      int64    `json:"InputTokens"`
-	OutputTokens     int64    `json:"OutputTokens"`
-	CacheReadTokens  int64    `json:"CacheReadTokens"`
-	CacheWriteTokens int64    `json:"CacheWriteTokens"`
-	ReasoningTokens  int64    `json:"ReasoningTokens"`
-	Credits          *float64 `json:"Credits"`
-	ActualCredits    *float64 `json:"ActualCredits"`
-	Requests         int64    `json:"Requests"`
-	Turns            int64    `json:"Turns"`
+	Source           string                  `json:"Source"`
+	Engine           string                  `json:"Engine"`
+	Host             string                  `json:"Host"`
+	SessionId        string                  `json:"SessionId"`
+	Title            string                  `json:"Title"`
+	NativeTitle      string                  `json:"NativeTitle,omitempty"`
+	WorkspacePath    string                  `json:"WorkspacePath"`
+	Model            string                  `json:"Model"`
+	LastActivity     string                  `json:"LastActivity"`
+	Tokens           int64                   `json:"Tokens"`
+	InputTokens      int64                   `json:"InputTokens"`
+	OutputTokens     int64                   `json:"OutputTokens"`
+	CacheReadTokens  int64                   `json:"CacheReadTokens"`
+	CacheWriteTokens int64                   `json:"CacheWriteTokens"`
+	ReasoningTokens  int64                   `json:"ReasoningTokens"`
+	Credits          *float64                `json:"Credits"`
+	ActualCredits    *float64                `json:"ActualCredits"`
+	Requests         int64                   `json:"Requests"`
+	Turns            int64                   `json:"Turns"`
 	Status           string                  `json:"Status"`
 	AdoptedFrom      string                  `json:"AdoptedFrom,omitempty"`
 	OrcaSessionId    string                  `json:"OrcaSessionId,omitempty"`
+	KettuSessionId   string                  `json:"KettuSessionId,omitempty"`
 	OrcaRewound      bool                    `json:"OrcaRewound,omitempty"`
 	OrcaSegmentCount int                     `json:"OrcaSegmentCount,omitempty"`
 	OrcaSwitches     []model.OrcaSwitchEvent `json:"OrcaSwitches,omitempty"`
 	IsSubagent       bool                    `json:"IsSubagent"`
-	ParentSessionId  string   `json:"ParentSessionId,omitempty"`
-	TranscriptPath   string   `json:"TranscriptPath"`
-	ResumeCommand    string   `json:"ResumeCommand"`
+	ParentSessionId  string                  `json:"ParentSessionId,omitempty"`
+	TranscriptPath   string                  `json:"TranscriptPath"`
+	ResumeCommand    string                  `json:"ResumeCommand"`
 }
 
 func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
@@ -441,6 +447,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
 				OrcaSessionId:    s.OrcaSessionID,
+				KettuSessionId:   s.KettuSessionID,
 				OrcaRewound:      s.OrcaRewound,
 				OrcaSegmentCount: s.OrcaSegmentCount,
 				OrcaSwitches:     s.OrcaSwitches,
@@ -475,6 +482,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
 				OrcaSessionId:    s.OrcaSessionID,
+				KettuSessionId:   s.KettuSessionID,
 				OrcaRewound:      s.OrcaRewound,
 				OrcaSegmentCount: s.OrcaSegmentCount,
 				OrcaSwitches:     s.OrcaSwitches,
@@ -535,6 +543,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
 				OrcaSessionId:    s.OrcaSessionID,
+				KettuSessionId:   s.KettuSessionID,
 				OrcaRewound:      s.OrcaRewound,
 				OrcaSegmentCount: s.OrcaSegmentCount,
 				OrcaSwitches:     s.OrcaSwitches,
@@ -568,6 +577,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
 				OrcaSessionId:    s.OrcaSessionID,
+				KettuSessionId:   s.KettuSessionID,
 				OrcaRewound:      s.OrcaRewound,
 				OrcaSegmentCount: s.OrcaSegmentCount,
 				OrcaSwitches:     s.OrcaSwitches,
@@ -603,6 +613,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
 				OrcaSessionId:    s.OrcaSessionID,
+				KettuSessionId:   s.KettuSessionID,
 				OrcaRewound:      s.OrcaRewound,
 				OrcaSegmentCount: s.OrcaSegmentCount,
 				OrcaSwitches:     s.OrcaSwitches,
@@ -673,6 +684,7 @@ func RenderJSON(w io.Writer, source string, sessions []model.Session) error {
 				Status:           s.Status,
 				AdoptedFrom:      s.AdoptedFrom,
 				OrcaSessionId:    s.OrcaSessionID,
+				KettuSessionId:   s.KettuSessionID,
 				OrcaRewound:      s.OrcaRewound,
 				OrcaSegmentCount: s.OrcaSegmentCount,
 				OrcaSwitches:     s.OrcaSwitches,
@@ -736,6 +748,9 @@ func writeDetailItem(w io.Writer, s model.Session, showSource, showNativeTitle b
 		if s.OrcaRewound {
 			kv("OrcaRewound:", st.warn("true（该段已被 rewind 回退）"))
 		}
+	}
+	if strings.TrimSpace(s.KettuSessionID) != "" {
+		kv("KettuSessionId:", st.accent(s.KettuSessionID))
 	}
 	switch {
 	case model.IsCodexFamily(s.Source):
@@ -899,14 +914,16 @@ func buildColumns(opts *Options, sessions []model.Session) []columnDef {
 		valueFn:  func(s model.Session) string { return s.Source },
 	}
 	sidCol := columnDef{
-		header:   "SessionId",
+		header:   "ShortId",
 		minWidth: 9,
 		mode:     "end",
 		valueFn: func(s model.Session) string {
 			return model.FormatListSessionID(s.SessionID, opts.FullSessionID)
 		},
 	}
-	if !opts.FullSessionID {
+	if opts.FullSessionID {
+		sidCol.header = "FullSessionId"
+	} else {
 		sidCol.fixedWidth = 9
 	}
 

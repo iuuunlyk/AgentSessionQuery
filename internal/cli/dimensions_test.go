@@ -55,7 +55,7 @@ func TestOrthogonalHostAiArgParsingAndConflicts(t *testing.T) {
 			name:        "asq -ai claude,codex -g",
 			args:        []string{"-ai", "claude,codex", "-g"},
 			wantEngines: []string{model.EngineCodex, model.EngineClaude},
-			wantHosts:   []string{model.HostCLI, model.HostT3, model.HostOrca, model.HostMira},
+			wantHosts:   []string{model.HostCLI, model.HostT3, model.HostOrca, model.HostMira, model.HostKettu},
 		},
 		{
 			name:        "asq -engine antigravity,kim -host cli，desktop -g (aliases + Chinese comma)",
